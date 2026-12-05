@@ -39,13 +39,15 @@ const encode = (dir, out) => {
   console.log(`${out}${same ? " (unchanged)" : ""}`);
 };
 
-// Steps every CSS animation of the page (shadow roots walked by hand) to `frac` of its own cycle.
+// Steps every CSS animation of the page (shadow roots walked by hand) to `frac` of its own cycle. The animations are
+// collected from the roots: a root's getAnimations() includes the animations of ::before / ::after, which
+// Element.getAnimations() leaves out.
 const step = (page, frac) =>
   page.evaluate((f) => {
-    const anims = [];
+    const anims = new Set();
     const walk = (node) => {
+      for (const a of node.getAnimations()) anims.add(a);
       for (const el of node.querySelectorAll("*")) {
-        anims.push(...el.getAnimations());
         if (el.shadowRoot) walk(el.shadowRoot);
       }
     };
