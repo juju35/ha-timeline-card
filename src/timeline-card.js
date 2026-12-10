@@ -383,14 +383,15 @@ class TimelineCard extends RcCard {
     .box { margin-top: 10px; border-radius: 12px; padding: 10px 12px; background: var(--secondary-background-color, rgba(127,127,127,.08)); }
     .none { font-size: 13px; color: var(--secondary-text-color); }
     .filters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+    /* No filled button (ha-* charter): an outline on a see-through face; the active one in the accent colour. */
     .fp { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; min-height: 30px;
-          padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; color: var(--primary-text-color);
-          border: 1px solid var(--divider-color, rgba(127,127,127,.25)); }
-    .fp:hover { background: color-mix(in srgb, var(--rc-info) 8%, transparent); }
-    .fp.on { color: color-mix(in srgb, var(--rc-info) 60%, var(--primary-text-color, #212121)); border-color: color-mix(in srgb, var(--rc-info) 45%, transparent);
-             background: color-mix(in srgb, var(--rc-info) 12%, transparent); }
-    .fp.fa.on { color: color-mix(in srgb, var(--rc-alert) 60%, var(--primary-text-color, #212121)); border-color: color-mix(in srgb, var(--rc-alert) 45%, transparent);
-                background: color-mix(in srgb, var(--rc-alert) 12%, transparent); }
+          padding: 0 12px; border-radius: 18px; font-size: 13px; font-weight: 500; color: var(--primary-text-color); background: transparent;
+          border: 1px solid color-mix(in srgb, var(--primary-text-color, #212121) 18%, transparent); }
+    .fp:hover { background: color-mix(in srgb, var(--rc-info) 8%, transparent); border-color: color-mix(in srgb, var(--rc-info) 40%, transparent); }
+    .fp.on { color: color-mix(in srgb, var(--rc-info) 40%, var(--primary-text-color, #212121)); border-color: color-mix(in srgb, var(--rc-info) 60%, transparent); }
+    .fp.fa.on { color: color-mix(in srgb, var(--rc-alert) 40%, var(--primary-text-color, #212121)); border-color: color-mix(in srgb, var(--rc-alert) 60%, transparent); }
+    .fp.fa:hover { background: color-mix(in srgb, var(--rc-alert) 8%, transparent); border-color: color-mix(in srgb, var(--rc-alert) 40%, transparent); }
+    .fp.on .fn { color: inherit; }
     .fp:focus-visible, .ev:focus-visible, .more:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
     .fn { font-size: 11px; color: var(--secondary-text-color); }
     .list { margin-top: 6px; }
@@ -413,9 +414,9 @@ class TimelineCard extends RcCard {
     ha-card.dk .es { color: color-mix(in srgb, var(--t) 60%, #fff); }
     ha-card.dk .t-idle .es { color: var(--secondary-text-color); }
     .more { all: unset; box-sizing: border-box; cursor: pointer; display: block; margin: 8px 0 2px auto; min-height: 32px; padding: 6px 14px;
-            border-radius: 999px; font-size: 12.5px; font-weight: 600; color: var(--primary-text-color);
-            border: 1px solid var(--divider-color, rgba(127,127,127,.25)); }
-    .more:hover { background: var(--secondary-background-color, rgba(127,127,127,.08)); }
+            border-radius: 18px; font-size: 13px; font-weight: 500; color: var(--primary-text-color); background: transparent;
+            border: 1px solid color-mix(in srgb, var(--primary-text-color, #212121) 18%, transparent); }
+    .more:hover { background: color-mix(in srgb, var(--rc-info) 8%, transparent); border-color: color-mix(in srgb, var(--rc-info) 40%, transparent); }
     @container (max-width: 300px) { .et { width: 4.6em; font-size: 11px; } .ev { gap: 8px; } }
     /* Illustrated header (banner): 90 px, edge to edge, the title on a pale sky, the house and its clock at the right, a
        10 px garden strip at the bottom. The badge's icon is in the status colour, by day and night. */
