@@ -1,6 +1,6 @@
 {
   "name": "ha-timeline-card",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A Lovelace card for Home Assistant showing what happened at home today: a readable logbook grouped by time of day.",
   "repository": {
     "type": "git",
