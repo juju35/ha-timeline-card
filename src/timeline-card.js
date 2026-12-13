@@ -510,7 +510,17 @@ rcRegister(TimelineCard, TimelineCardEditor, "Timeline Card", "What happened at 
 // ── Mini card ────────────────────────────────────────────────────────────────
 // The banner alone: the title with how many entries (or the active alerts), then the last entry and how long ago; the
 // zoom button opens the full card in place.
-class TimelineMiniCard extends rcMini(TimelineCard, "timeline-mini-card", "") {
+class TimelineMiniCard extends rcMini(
+  TimelineCard,
+  "timeline-mini-card",
+  `
+    /* illustration: false — the line under the title, written like a chip of the plain mini card. */
+    .mini .evt { all: unset; display: block; min-width: 0; max-width: 100%; box-sizing: border-box; padding: 0 5px 0 4px; font-size: 12px; font-weight: 500;
+                 line-height: 24px; color: var(--primary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mini .evt[data-id] { cursor: pointer; }
+    .mini .evt:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; border-radius: 4px; }
+  `,
+) {
   getCardSize() {
     return this._zoomed ? super.getCardSize() : 1;
   }
@@ -525,10 +535,15 @@ class TimelineMiniCard extends rcMini(TimelineCard, "timeline-mini-card", "") {
     const text = e ? `${e.title} · ${e.line} · ${this._ago(e.t, m.now)}` : this._t(m.state === "ok" || m.state === "empty" ? "nothing" : m.state === "error" ? "error" : "loading");
     const line = `<button class="subt evt"${e?.id ? ` data-id="${rcEsc(e.id)}"` : ""} title="${rcEsc(text)}">${rcEsc(text)}</button>`;
     const c = this._config;
-    this.shadowRoot.innerHTML = `<style>${RC_BASE_STYLES}${this.constructor.styles}</style>
+    // `illustration: false`: the plain mini card, like the full card's plain header.
+    const banner = c.illustration !== false;
+    if (banner)
+      this.shadowRoot.innerHTML = `<style>${RC_BASE_STYLES}${this.constructor.styles}</style>
       <ha-card class="lvl-${status.level} bn${dark ? " dk" : ""}">${this._banner(m, line, status)}</ha-card>`;
+    else
+      this._paintMini({ level: status.level, icon: "mdi:timeline-clock-outline", status: status.text, chips: line, cls: dark ? " dk" : "", bindChips: false, title: m.name });
     const root = this.shadowRoot;
-    if (c.navigation_path) rcBindNav(root.querySelector(".head"), c.navigation_path);
+    if (banner && c.navigation_path) rcBindNav(root.querySelector(".head"), c.navigation_path);
     for (const el of root.querySelectorAll(".evt[data-id]")) el.addEventListener("click", () => rcMoreInfo(this, el.dataset.id));
     this._fitPill();
   }

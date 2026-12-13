@@ -234,6 +234,24 @@ test("mini card: the title with the count, then the last entry and how long ago"
   assert.match(redraw(card), /class="list"/);
 });
 
+test("mini card: illustration false is plain collapsed and zoomed, true or omitted keeps the banner", async () => {
+  for (const extra of [{}, { illustration: true }]) {
+    const c = await make("timeline-mini-card", extra);
+    assert.match(c.shadowRoot.innerHTML, /class="banner/, JSON.stringify(extra));
+  }
+  const card = await make("timeline-mini-card", { illustration: false });
+  const html = card.shadowRoot.innerHTML;
+  assert.doesNotMatch(html, /class="banner/, "no banner collapsed");
+  assert.match(html, /<div class="mini">/);
+  assert.match(html, /<div class="title">Today at home<\/div>/, "the banner's title");
+  assert.match(html, /<span class="st" title="14 events">/);
+  card._zoomed = true;
+  card._sig = null;
+  card._render();
+  assert.doesNotMatch(card.shadowRoot.innerHTML, /class="banner/, "no banner zoomed");
+  assert.match(card.shadowRoot.innerHTML, /class="list"/);
+});
+
 test("night: the dark theme lights the windows and darkens the sky", async () => {
   const card = await make("timeline-card", {}, makeHass({ themes: { darkMode: true } }));
   assert.match(card.shadowRoot.innerHTML, /class="banner night"/);
