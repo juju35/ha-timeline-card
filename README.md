@@ -38,7 +38,7 @@ A Lovelace card that shows **what happened at home today**: Home Assistant's log
 - **Repeats folded**: an entity changing several times in a row is one row with `×3`
 - **The first rows, then *Show all***: `max_events` rows (12 by default), the rest one tap away
 - **Your choice of entities**: only some (`entities`), or all but some (`exclude`, with patterns such as `sensor.*`)
-- **Illustrated header**: a house whose clock shows the time; its windows light up for a recent entry (and by night), its door opens while an opening is open, and a red beacon pulses on the roof for an active alert; the dark theme brings the night
+- **Illustrated header**: the entrance hall, whose wall clock shows the time; the lamp lights up for a recent entry (and by night), the front door stands open while an opening is open, and an alarm light flashes beside it for an active alert; the dark theme brings the night
 - **Mini card**: the title with the count (or the active alerts), then the last entry and how long ago; its zoom button opens the full timeline in place
 - **Tap an entry** to open its entity's details
 - **Light on the dashboard**: the logbook is read once the card is on screen, then every minute

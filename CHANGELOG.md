@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0 - 2026-12-22
+
+### Features
+- The illustrated header is redrawn as the entrance hall, day and night: a wall clock on time, the day's entries as a string of dots, a console and the front door.
+- The lamp lights up for a recent entry, the door stands open on the garden while an opening is open, and an alarm light flashes for an active alert.
+- The picture fades in right of the text, whatever the length of the title and the width of the card.
+
 ## 1.0.3 - 2026-12-13
 
 ### Fixes
