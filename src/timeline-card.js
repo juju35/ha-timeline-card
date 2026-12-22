@@ -282,7 +282,7 @@ class TimelineCard extends RcCard {
           <div class="badge"><ha-icon icon="mdi:timeline-clock-outline"></ha-icon></div>
           <div class="tt"><div class="trow"><div class="title">${rcEsc(m.name)}</div>${chip}</div>${sub}</div>
         </div>
-        <svg class="room" viewBox="0 0 200 80" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">${scene}</svg>
+        <svg class="room" viewBox="200 0 230 80" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">${scene}</svg>
         <div class="ground"></div>
       </div>`;
   }
