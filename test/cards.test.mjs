@@ -252,10 +252,10 @@ test("mini card: illustration false is plain collapsed and zoomed, true or omitt
   assert.match(card.shadowRoot.innerHTML, /class="list"/);
 });
 
-test("night: the dark theme lights the windows and darkens the sky", async () => {
+test("night: the dark theme lights the lamp and darkens the hall", async () => {
   const card = await make("timeline-card", {}, makeHass({ themes: { darkMode: true } }));
   assert.match(card.shadowRoot.innerHTML, /class="banner night"/);
-  assert.match(card.shadowRoot.innerHTML, /fill="#ffd86b"/);
+  assert.match(card.shadowRoot.innerHTML, /fill="#ffd257"/);
   const day = await make("timeline-card", { illustration_theme: "day" }, makeHass({ themes: { darkMode: true } }));
   assert.doesNotMatch(day.shadowRoot.innerHTML, /class="banner night"/);
   const plain = await make("timeline-card", { illustration: false });
