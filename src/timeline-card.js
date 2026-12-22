@@ -7,32 +7,45 @@
 
 // How often the logbook is read again (ms), and how often "8 minutes ago" and the clock are redrawn.
 const TL_REFRESH = 60 * 1000;
-// An entry this recent (ms) lights the windows of the house.
+// An entry this recent (ms) lights the lamp of the hall.
 const TL_RECENT = 15 * 60 * 1000;
 
 // ── Banner ───────────────────────────────────────────────────────────────────
-// The illustrated header's scene: 200 × 80, drawn to the banner's right edge. A house whose clock shows the time, its
-// windows lit for a recent entry (and by night), its door open while an opening is open, a red beacon on the roof for
-// an active alert; a bush and a garden path. By night (the dark theme), a moon and a darker sky.
+// The illustrated header's scene: the entrance hall, 230 × 80 (x 200 to 430), drawn from the banner's right edge and fading
+// in after the text. A wall clock shows the time; on the wall, the day's entries as a string of dots, the last one a green
+// tick, or red for an active alert, with an alarm light flashing by the door; the lamp on the console is lit for a recent
+// entry (and by night); the front door is open on the garden while an opening is open. By night (the dark theme), the hall
+// is dark and the moon is out. No ids, so that two cards on a page never share one.
 const tlScene = ({ night, hour, minute, lit, open, alert }) => {
-  const wall = night ? "#2a3a57" : "#ffffff";
-  const edge = night ? "#3d5278" : "#b8cbea";
-  const pane = lit ? "#ffd86b" : night ? "#1b2840" : "#cfe0fa";
-  const ha = ((hour % 12) + minute / 60) * 30;
-  const ma = minute * 6;
-  const hand = (angle, len, w) =>
-    `<line x1="160" y1="22" x2="${(160 + len * Math.sin((angle * Math.PI) / 180)).toFixed(2)}" y2="${(22 - len * Math.cos((angle * Math.PI) / 180)).toFixed(2)}" stroke="${night ? "#e8eefc" : "#2f6fde"}" stroke-width="${w}" stroke-linecap="round"/>`;
-  const moon = night ? `<circle cx="134" cy="12" r="6" fill="#f1f4ff"/><circle cx="137" cy="10" r="5" fill="#16243e"/>` : `<circle cx="134" cy="12" r="6" fill="#ffe08a" opacity=".9"/>`;
-  const beacon = alert ? `<circle class="beacon" cx="104" cy="16" r="4" fill="#db4437"/><circle cx="104" cy="16" r="8" fill="#db4437" opacity=".25"/>` : "";
-  const door = open ? `<path d="M96 80V58h14v22z" fill="${night ? "#0e1626" : "#33506b"}"/><path d="M96 80V58l-6 3v19z" fill="${wall}" stroke="${edge}"/>` : `<rect x="96" y="58" width="14" height="22" rx="1.5" fill="${night ? "#4b638e" : "#9fb7e0"}"/>`;
-  return `${moon}
-    <path d="M72 80V44l31-22 31 22v36z" fill="${wall}" stroke="${edge}" stroke-width="2"/>
-    <rect x="80" y="50" width="11" height="11" rx="1" fill="${pane}"/><rect x="115" y="50" width="11" height="11" rx="1" fill="${pane}"/>
-    ${door}${beacon}
-    <circle cx="160" cy="22" r="13" fill="${wall}" stroke="${night ? "#e8eefc" : "#2f6fde"}" stroke-width="2"/>
-    ${hand(ha, 6, 2.2)}${hand(ma, 9, 1.6)}<circle cx="160" cy="22" r="1.6" fill="${night ? "#e8eefc" : "#2f6fde"}"/>
-    <circle cx="150" cy="72" r="9" fill="${night ? "#2f5a3e" : "#9fd3b4"}"/><circle cx="162" cy="74" r="7" fill="${night ? "#356546" : "#b5e0c6"}"/>
-    <circle cx="58" cy="74" r="6" fill="${night ? "#2f5a3e" : "#9fd3b4"}"/>`;
+  const k = (day, dark) => (night ? dark : day);
+  const hand = (angle, length, width) => `<path d="M252 32v-${length}" stroke="#24384f" stroke-width="${width}" stroke-linecap="round" transform="rotate(${angle.toFixed(1)} 252 32)"/>`;
+  const ticks = Array.from({ length: 12 }, (_, i) => `<path d="M252 16v3" stroke="#8b98b8" stroke-width="1.4" transform="rotate(${i * 30} 252 32)"/>`).join("");
+  const clock = `<circle cx="252" cy="32" r="21" fill="${k("#fff", "#dfe6f5")}" stroke="#3f63c8" stroke-width="4"/>${ticks}${hand(((hour % 12) + minute / 60) * 30, 9, 2.6)}${hand(minute * 6, 13.5, 2)}<circle cx="252" cy="32" r="2" fill="#e03131"/>`;
+  const last = alert ? `<circle cx="351" cy="24" r="6.5" fill="#ff3b30" stroke="#fff" stroke-width="1.6"/>` : `<circle cx="351" cy="24" r="6.5" fill="#2fae54" stroke="#fff" stroke-width="1.6"/>`;
+  const signs = `<path d="M285.5 24h5M288 21.5v5M306.5 24l2 2l3.5 -4M328 26.5l4 -5${alert ? "M351 21v3.5M351 27v.1" : "M348.5 24l2 2l3.5 -4"}" stroke="#fff" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const lamp = `${lit ? `<circle cx="298" cy="38" r="22" fill="#ffc933" opacity=".22"/>` : ""}<path d="M291 42L294 33H302L305 42Z" fill="${lit ? "#ffd257" : k("#dfe5ea", "#8b98a8")}"/>`;
+  const door = open
+    ? `<rect x="364" y="8" width="42" height="72" fill="${k("#fff", "#8b95a6")}" rx="1"/><rect x="368" y="12" width="34" height="68" fill="${k("#bae0f8", "#1f3255")}"/>${night ? `<circle cx="388" cy="24" r="10.5" fill="${k("#ffdf70", "#dfe8ff")}" opacity="${k("0.26", "0.14")}"/><circle cx="388" cy="24" r="3.5" fill="#f1ecd2"/><g fill="#d6cfae" opacity=".8"><circle cx="386" cy="22.5" r="0.84"/><circle cx="390.2" cy="25.4" r="1.05"/><circle cx="387.4" cy="27.4" r="0.53"/></g>` : `<circle cx="388" cy="24" r="12" fill="${k("#ffdf70", "#dfe8ff")}" opacity="${k("0.26", "0.14")}"/><circle cx="388" cy="24" r="4" fill="#ffb400"/>`}<path d="M368 66q17 -8 34 -2V80H368Z" fill="${k("#8ccb6d", "#23503f")}"/><path d="M382 80l4 -14h4l8 14Z" fill="${k("#e5d8bf", "#8b8272")}"/><path d="M402 12L418 6V88L402 80Z" fill="${k("#3f7fd0", "#2a5fa3")}"/><path d="M406 17l8 -3v24l-8 1ZM406 46l8 1v26l-8 -3Z" stroke="#fff" stroke-width="0.8" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity=".4"/><circle cx="415" cy="46" r="1.6" fill="#ffd166"/><rect x="372" y="79" width="28" height="2.5" fill="#8a6038" rx="1"/>`
+    : `<rect x="362" y="6" width="46" height="74" fill="${k("#fff", "#a5b0bd")}" rx="1"/><rect x="367" y="11" width="36" height="69" fill="${k("#356fba", "#25528e")}"/><rect x="376" y="17" width="18" height="14" fill="${k("#bfe2f7", "#ffd86b")}" rx="0.6" stroke="${k("#fff", "#a5b0bd")}" stroke-width="1.6"/><path d="M385 17V31M376 24H394" stroke="${k("#fff", "#a5b0bd")}" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="372" y="38" width="11" height="34" fill="#000" rx="1" opacity=".14"/><rect x="387" y="38" width="11" height="34" fill="#000" rx="1" opacity=".14"/><circle cx="398" cy="48" r="1.9" fill="#ffd257"/>`;
+  const light = alert ? `<circle class="beacon" cx="357" cy="48" r="13" fill="#ff3b30" opacity=".24"/><rect x="351.5" y="45" width="10" height="7" fill="#fff" rx="1.5" stroke="#c3ccd6"/><path d="M353 45a3.5 3.5 0 0 1 7 0Z" fill="#ff3b30"/>` : "";
+  return `${clock}<path d="M286 24H352" stroke="${k("#a9b6dc", "#7b88a8")}" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="288" cy="24" r="6.5" fill="#8f7be0" stroke="#fff" stroke-width="1.6"/><circle cx="309" cy="24" r="6.5" fill="#17b09a" stroke="#fff" stroke-width="1.6"/><circle cx="330" cy="24" r="6.5" fill="#ff9d2e" stroke="#fff" stroke-width="1.6"/>${last}${signs}<rect x="284" y="52" width="62" height="3.5" fill="${k("#c99a68", "#7a5a40")}" rx="1"/><rect x="288" y="55.5" width="54" height="12" fill="${k("#b98250", "#6b4d35")}" rx="1"/><path d="M315 56v11" stroke="#7a5030" stroke-width="0.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M291 67.5V80M339 67.5V80" stroke="${k("#a57a4e", "#5b4130")}" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>${lamp}<path d="M298 42V51M294 51.5h8" stroke="#7b8794" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="322" y="44" width="14" height="8" fill="#e8705a" rx="1"/><path d="M325 46.5h8M325 49h5" stroke="#fff" stroke-width="0.9" fill="none" stroke-linecap="round" stroke-linejoin="round"/>${door}${light}`;
+};
+
+// The picture fades in right of the header's text, whatever its length and the card's width: --sf0 and --sf1 are where
+// the fade starts and ends in the picture. `limit`: the share of the picture the text may cover at most.
+const fitScene = (root, text, limit) => {
+  const banner = root?.querySelector?.(".banner");
+  const box = banner?.querySelector?.(".room")?.getBoundingClientRect?.();
+  if (!box?.width || !banner.style?.setProperty) return;
+  let end = 0;
+  for (const n of banner.querySelectorAll(text)) {
+    const range = document.createRange();
+    range.selectNodeContents(n);
+    end = Math.max(end, Math.min(n.getBoundingClientRect().right, range.getBoundingClientRect().right));
+  }
+  const from = Math.round(Math.min(Math.max(end - box.left - 4, 0), box.width * limit));
+  banner.style.setProperty("--sf0", `${from}px`);
+  banner.style.setProperty("--sf1", `${from + Math.round(box.width * 0.15)}px`);
 };
 
 // The status pill's place, decided by measurement after each render and each new width (the same rule on every
@@ -254,8 +267,8 @@ class TimelineCard extends RcCard {
     return { text: this._tn("events", m.items.length), level: m.items.length ? "open" : "idle" };
   }
 
-  // The illustrated header: the badge, the title, `sub` and the pill on the left, the house at the right, a 10 px
-  // garden strip edge to edge.
+  // The illustrated header: the badge, the title, `sub` and the pill on the left, the entrance hall at the right, a 10 px
+  // parquet strip edge to edge.
   _banner(m, sub, status) {
     const c = this._config;
     const nav = c.navigation_path;
@@ -289,6 +302,7 @@ class TimelineCard extends RcCard {
       const banner = row.closest(".banner");
       tlPlacePill(banner || row.closest(".head"), row, banner?.querySelector(".ground"));
     }
+    fitScene(this.shadowRoot, ".head :is(.title, .subt, .bpill, .evt)", 0.55);
   }
 
   // The filter pills: every category with entries, after "All"; a lone category needs no filter.
@@ -418,12 +432,12 @@ class TimelineCard extends RcCard {
             border: 1px solid color-mix(in srgb, var(--primary-text-color, #212121) 18%, transparent); }
     .more:hover { background: color-mix(in srgb, var(--rc-info) 8%, transparent); border-color: color-mix(in srgb, var(--rc-info) 40%, transparent); }
     @container (max-width: 300px) { .et { width: 4.6em; font-size: 11px; } .ev { gap: 8px; } }
-    /* Illustrated header (banner): 90 px, edge to edge, the title on a pale sky, the house and its clock at the right, a
-       10 px garden strip at the bottom. The badge's icon is in the status colour, by day and night. */
+    /* Illustrated header (banner): 90 px, edge to edge, the title on the wall, the entrance hall at the right, a
+       10 px parquet strip at the bottom. The badge's icon is in the status colour, by day and night. */
     .banner { position: relative; display: flex; height: 90px; margin: -12px -12px 0; overflow: hidden;
-              background: linear-gradient(180deg, #eef4fd 0%, #dce8f8 100%);
+              background: linear-gradient(#fff, #fff) 0 calc(100% - 10px) / 100% 6px no-repeat, repeating-linear-gradient(90deg, rgba(255,255,255,.4) 0 8px, transparent 8px 16px), linear-gradient(#eff3fd, #d9e2f7);
               --bt: #0d2a45; --bs: #3b5b78; --ic: color-mix(in srgb, var(--c) 85%, #10283f); --sw: min(200px, 56%); }
-    .banner.night { background: linear-gradient(180deg, #121d33 0%, #1c2c4a 100%); --bt: #fff; --bs: rgba(255,255,255,.78); --ic: color-mix(in srgb, var(--c) 72%, #fff); }
+    .banner.night { background: linear-gradient(#4a5472, #4a5472) 0 calc(100% - 10px) / 100% 6px no-repeat, repeating-linear-gradient(90deg, rgba(255,255,255,.025) 0 8px, transparent 8px 16px), linear-gradient(#2a3048, #363d59); --bt: #fff; --bs: rgba(255,255,255,.78); --ic: color-mix(in srgb, var(--c) 72%, #fff); }
     .banner .head { position: relative; z-index: 1; flex: 1; min-width: 0; height: 80px; box-sizing: border-box;
                     padding: 0 calc(var(--sw) + 4px) 0 14px; flex-wrap: nowrap; }
     .banner .head::after { content: none; }
@@ -431,9 +445,11 @@ class TimelineCard extends RcCard {
     .banner.night .badge { background: rgba(255,255,255,.12); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
     .banner .title { color: var(--bt); }
     .banner .subt { color: var(--bs); font-size: 13px; }
-    .banner .room { position: absolute; right: 0; bottom: 10px; width: var(--sw); height: calc(80px * var(--sk, 1)); }
-    .banner .ground { position: absolute; left: 0; right: 0; bottom: 0; height: 10px; background: repeating-linear-gradient(90deg, #9cc58a 0 22px, #aacf98 22px 44px); }
-    .banner.night .ground { background: repeating-linear-gradient(90deg, #2f4a30 0 22px, #375637 22px 44px); }
+    /* --sw is the width the text leaves the picture, which fades in after it; --sk its scale. */
+    .banner .room { position: absolute; right: 0; bottom: 10px; width: calc(230px * var(--sk, 1)); height: calc(80px * var(--sk, 1)); overflow: hidden;
+                    -webkit-mask-image: linear-gradient(90deg, transparent var(--sf0, 0px), #000 var(--sf1, 34px), #000 calc(100% - var(--sf2, 0px)), transparent); mask-image: linear-gradient(90deg, transparent var(--sf0, 0px), #000 var(--sf1, 34px), #000 calc(100% - var(--sf2, 0px)), transparent); }
+    .banner .ground { position: absolute; left: 0; right: 0; bottom: 0; height: 10px; background: linear-gradient(#b98a5c, #b98a5c) 0 0 / 100% 1px no-repeat, repeating-linear-gradient(90deg, #dcb077 0 40px, #c79a5f 40px 41px); }
+    .banner.night .ground { background: linear-gradient(#6b5335, #6b5335) 0 0 / 100% 1px no-repeat, repeating-linear-gradient(90deg, #5b4630 0 40px, #4a3825 40px 41px); }
     /* The mini card's expand / collapse button: 24 px, frosted, 5 px from the banner's top right corner. */
     .banner .zoom { position: absolute; z-index: 2; top: 5px; right: 5px; width: 24px; height: 24px; margin: 0; color: #33506b;
                     background: rgba(255,255,255,.55); box-shadow: inset 0 0 0 1px rgba(255,255,255,.7); backdrop-filter: blur(4px); }
@@ -467,12 +483,12 @@ class TimelineCard extends RcCard {
     }
     /* The mini card: the banner alone. */
     ha-card.bn { padding: 0; }
-    ha-card.bn > .banner { margin: 0; --sw: min(150px, 40%); --sk: .9; }
-    ha-card.bn > .banner .room, .banner:has(.zoom) .room { right: 28px; }
-    /* Narrower cards: the house is drawn smaller (75 %, 62 %, then 50 % of its height, its left part cropped). */
-    @container (max-width: 420px) { .banner { --sw: 150px; --sk: .75; } }
-    @container (max-width: 340px) { .banner { --sw: 112px; --sk: .62; } ha-card.bn > .banner .room { display: none; } ha-card.bn > .banner .head { padding-right: 34px; } }
-    @container (max-width: 260px) { .banner { --sw: 70px; --sk: .5; } }
+    ha-card.bn > .banner { margin: 0; --sw: min(150px, 40%); }
+    ha-card.bn > .banner .room, .banner:has(.zoom) .room { right: 26px; --sf2: 14px; }
+    /* Narrower cards: the hall is drawn smaller (75 %, then 55 % of its height). */
+    @container (max-width: 420px) { .banner { --sw: 150px; } }
+    @container (max-width: 340px) { .banner { --sw: 112px; --sk: .75; } ha-card.bn > .banner .room { display: none; } ha-card.bn > .banner .head { padding-right: 34px; } }
+    @container (max-width: 260px) { .banner { --sw: 70px; --sk: .55; } }
     /* The mini card's second line: the last entry and how long ago, plain text cut with an ellipsis. */
     .banner .evt { all: unset; display: block; min-width: 0; color: var(--bs); font-size: 13px; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .banner .evt[data-id] { cursor: pointer; }
