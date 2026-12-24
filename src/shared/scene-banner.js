@@ -28,21 +28,37 @@ export const bannerScene = ({ wall = "main", night, state, draw, marks = "" }) =
 // The place of an HTML mark, centred on (x, y) of the picture.
 export const markAt = (x, y) => `left:${(x - 200).toFixed(1)}px;top:${(y + 30).toFixed(1)}px`;
 
+// Where the header's text ends, in the page.
+const textEnd = (banner, text) => {
+  let end = 0;
+  for (const n of banner.querySelectorAll(text)) {
+    const range = document.createRange();
+    range.selectNodeContents(n);
+    // A pill ends with its own box, a title or a subtitle with its last letter.
+    const own = n.getBoundingClientRect().right;
+    end = Math.max(end, n.matches(".bpill") ? own : Math.min(own, range.getBoundingClientRect().right));
+  }
+  return end;
+};
+
 // The picture fades in right of the header's text, whatever its length and the card's width: --sf0 and --sf1 are where
 // the fade starts and ends in the picture. `limit`: the share of the picture the text may cover at most.
 export const fitScene = (root, text, limit) => {
   const banner = root?.querySelector?.(".banner");
   const box = banner?.querySelector?.(".scene")?.getBoundingClientRect?.();
   if (!box?.width || !banner.style?.setProperty) return;
-  let end = 0;
-  for (const n of banner.querySelectorAll(text)) {
-    const range = document.createRange();
-    range.selectNodeContents(n);
-    end = Math.max(end, Math.min(n.getBoundingClientRect().right, range.getBoundingClientRect().right));
-  }
-  const to = Math.round(Math.min(Math.max(end - box.left + 14, 34), box.width * limit));
+  const to = Math.round(Math.min(Math.max(textEnd(banner, text) - box.left + 14, 34), box.width * limit));
   banner.style.setProperty("--sf0", `${Math.max(0, to - 34)}px`);
   banner.style.setProperty("--sf1", `${to}px`);
+};
+
+// Leaves out the items of the picture (data-from: the x where each starts) that the header's text would run into.
+export const clearText = (root, text) => {
+  const banner = root?.querySelector?.(".banner");
+  const box = banner?.querySelector?.(".scene")?.getBoundingClientRect?.();
+  if (!box?.width) return;
+  const end = 200 + ((textEnd(banner, text) - box.left) * 256) / box.width;
+  for (const n of banner.querySelectorAll(".scene [data-from]")) n.style.visibility = Number(n.dataset.from) < end + 2 ? "hidden" : "";
 };
 
 export const SCENE_STYLES = `

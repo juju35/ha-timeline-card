@@ -274,6 +274,7 @@ class TimelineCard extends RcCard {
       tlPlacePill(banner || row.closest(".head"), row, banner?.querySelector(".ground"));
     }
     fitScene(this.shadowRoot, ".head :is(.title, .subt, .bpill, .evt)", 0.55);
+    clearText(this.shadowRoot, ".head :is(.title, .subt, .bpill, .evt)");
   }
 
   // The filter pills: every category with entries, after "All"; a lone category needs no filter.

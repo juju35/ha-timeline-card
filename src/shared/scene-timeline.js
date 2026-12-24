@@ -35,7 +35,7 @@ export const timelineScene = (k, { entries, alert, edge }) => {
     const c = TL_COLORS[tone] || TL_COLORS.idle;
     const glow = tone === "alert" ? `<g class="beacon">${glowSvg(x, 34, 95, c, 0.5, 70)}</g>` : "";
     const shine = pathSvg(`M${x - r * 0.7} ${35 - r * 0.35}a${r * 0.8} ${r * 0.8} 0 0 1 ${r * 1.4} 0`, "none", "#ffffff", 1.6, 'opacity=".35"');
-    return [glow, dotSvg(x, 37, r + 2.6, "#000", 'opacity=".14"') + dotSvg(x, 35, r + 2.6, k("#ffffff", "#1b2235")) + dotSvg(x, 35, r, c) + shine];
+    return [glow, `<g data-from="${x - r - 3}">${dotSvg(x, 37, r + 2.6, "#000", 'opacity=".14"')}${dotSvg(x, 35, r + 2.6, k("#ffffff", "#1b2235"))}${dotSvg(x, 35, r, c)}${shine}</g>`];
   });
   return room + (alert ? discs.map(([glow]) => glow).join("") : "") + line + discs.map(([, disc]) => disc).join("");
 };
@@ -43,5 +43,5 @@ export const timelineScene = (k, { entries, alert, edge }) => {
 // The icon and the time of each entry. `time`: how the card writes a time, without the day period (no room for it).
 export const timelineMarks = (entries, time) =>
   entries
-    .map(({ x, r, icon, t }) => `<ha-icon icon="${rcEsc(icon)}" style="${markAt(x, 35)};--mdc-icon-size:${Math.round(r * 1.24)}px"></ha-icon><span${r > 15 ? ' class="big"' : ""} style="${markAt(x, 70)}">${rcEsc(time(t).match(/\d+\D\d+/)?.[0] ?? "")}</span>`)
+    .map(({ x, r, icon, t }) => `<ha-icon data-from="${x - r - 3}" icon="${rcEsc(icon)}" style="${markAt(x, 35)};--mdc-icon-size:${Math.round(r * 1.24)}px"></ha-icon><span${r > 15 ? ' class="big"' : ""} data-from="${x - r - 3}" style="${markAt(x, 70)}">${rcEsc(time(t).match(/\d+\D\d+/)?.[0] ?? "")}</span>`)
     .join("");
