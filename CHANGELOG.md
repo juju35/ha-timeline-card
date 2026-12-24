@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0 - 2026-12-24
+
+### Features
+
+- The header has a plain wall behind the entries, instead of an entrance hall.
+
 ## 1.2.0 - 2026-12-24
 
 ### Features

@@ -55,12 +55,6 @@ export const dotSvg = (x, y, r, f, e = "") =>
 export const pathSvg = (d, f = "none", s = null, w = 2, e = "") =>
   `<path d="${d}" fill="${f}"${s ? ` stroke="${s}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"` : ""} ${e}/>`;
 
-// Fades a drawing in from x `a` to x `b_`.
-export const fadedIn = (g, a = 202, b_ = 262) => {
-  const i = nextId();
-  return `<linearGradient id="${i}l" gradientUnits="userSpaceOnUse" x1="${a}" y1="0" x2="${b_}" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff"/></linearGradient><mask id="${i}" maskUnits="userSpaceOnUse" x="150" y="-20" width="320" height="120"><rect x="150" y="-20" width="320" height="120" fill="url(#${i}l)"/></mask><g mask="url(#${i})">${g}</g>`;
-};
-
 // A halo around (x, y), in the colour of a light.
 export const glowSvg = (x, y, r, c, o = 0.6, ry = null) => {
   const i = nextId();
@@ -77,13 +71,14 @@ export const plantSvg = (k, x, m = 0.42, z = 1) =>
 
 // Wall and floor, by day and by night.
 export const WALLS = {
-  main: ["#e6ecfa", "#1e2538", "#c99a68", "#5b4130"],
+  main: ["#f6ecdf", "#2a2521", "#c08a5b", "#59402c"],
 };
 
 // The wall of any width: the scene stands on its right edge (x 456), its texture repeats to the left.
 export const wallSvg = (k) => {
   const skirting = k("#ffffff", "#59616f");
   return band(0, 80.5, k.wall) + fadeSvg("M-1200 0H456V80H-1200Z", k("#6b5a48", "#000000"), 0, k(0.1, 0.22)) +
+    tiled(16, 80, rectSvg(4, 0, 8, 80, "#ffffff"), -1200, 0, 1656, 74, `opacity="${k(0.3, 0.028)}"`) +
     band(73.5, 7, skirting) + band(73.5, 1, mixHex(skirting, "#5b6778", 0.22)) + band(78.6, 1.4, mixHex(skirting, "#5b6778", 0.18));
 };
 

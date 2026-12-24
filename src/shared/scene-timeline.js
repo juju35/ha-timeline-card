@@ -3,7 +3,6 @@
 // ---------------------------------------------------------------------------
 import { rcEsc } from "./helpers.js";
 import { markAt } from "./scene-banner.js";
-import { decorSvg } from "./scene-furniture.js";
 import { dotSvg, glowSvg, pathSvg, plantSvg, rectSvg } from "./scene-kit.js";
 
 const TL_COLORS = { ok: "#2e9e44", warm: "#f59e0b", open: "#1e88e5", alert: "#e53935", idle: "#7b8794", media: "#7c4ddb" };
@@ -26,9 +25,9 @@ export const headEntries = (items, alertId, edge) => {
   });
 };
 
-// The header: the entries on the line of the day, over a quiet entrance hall; the icons and the times are laid over it.
+// The header: the entries on the line of the day, in front of a plain wall; the icons and the times are laid over it.
 export const timelineScene = (k, { entries, alert, edge }) => {
-  const room = decorSvg(k, "hallway", 0, k(0.72, 0.74), null) + (edge < 420 ? plantSvg(k, 434, 0.6) : "");
+  const room = edge < 420 ? plantSvg(k, 434, 0.6) : "";
   const line = rectSvg(196, 32.5, edge - 196, 5, k.t2, 2.5);
   if (!entries.length) return room + line + [164, 124, 84, 44, 4].map((dx) => dotSvg(edge - dx - 13, 35, 13, k.wall, `stroke="${k("#b9c5d1", "#66718c")}" stroke-width="1.8" stroke-dasharray="4 4"`)).join("");
   const discs = entries.map(({ x, r, tone }) => {
