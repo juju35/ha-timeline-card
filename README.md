@@ -38,7 +38,7 @@ A Lovelace card that shows **what happened at home today**: Home Assistant's log
 - **Repeats folded**: an entity changing several times in a row is one row with `×3`
 - **The first rows, then *Show all***: `max_events` rows (12 by default), the rest one tap away
 - **Your choice of entities**: only some (`entities`), or all but some (`exclude`, with patterns such as `sensor.*`)
-- **Illustrated header**: the entrance hall, whose wall clock shows the time; the lamp lights up for a recent entry (and by night), the front door stands open while an opening is open, and an alarm light flashes beside it for an active alert; the dark theme brings the night
+- **Illustrated header**: the last five entries of the day on their line, each with its icon, in the colour of its tone, with its time; the latest one is larger, or the active alert, in a red light that pulses; the dark theme brings the night
 - **Mini card**: the title with the count (or the active alerts), then the last entry and how long ago; its zoom button opens the full timeline in place
 - **Tap an entry** to open its entity's details
 - **Light on the dashboard**: the logbook is read once the card is on screen, then every minute
@@ -139,7 +139,7 @@ type: custom:timeline-mini-card
 | <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-alert.png" alt="An alert" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-empty.png" alt="Nothing yet" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-narrow.png" alt="Narrow" width="300"> |
 | <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-alert-dark.png" alt="An alert, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-empty-dark.png" alt="Nothing yet, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-narrow-dark.png" alt="Narrow, dark" width="300"> |
 
-**Alert animation**: while an alert is active, the header's badge and the beacon on the roof pulse.
+**Alert animation**: while an alert is active, the header's badge and the light behind the alert pulse.
 
 | Light | Dark |
 |---|---|

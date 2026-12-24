@@ -1,4 +1,4 @@
-// Records the animated state into screenshots/*.gif (needs ffmpeg): an active alert, whose badge and roof beacon
+// Records the animated state into screenshots/*.gif (needs ffmpeg): an active alert, whose badge and alert light
 // pulse. Also saves the alert stills (the animation paused).
 // Usage: npm install && npm run build && node scripts/screenshots/animations.mjs
 // CSS animations are paused and stepped frame by frame, each one by a fraction of its own cycle, so every GIF loops

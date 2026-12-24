@@ -163,7 +163,7 @@ test("entities, exclude and hours_to_show", async () => {
   assert.match(card.shadowRoot.innerHTML, /<div class="title">Last 24 hours<\/div>/);
 });
 
-test("an active alert turns the pill red and puts a beacon on the roof", async () => {
+test("an active alert turns the pill red and puts the alert forward in the header", async () => {
   const states = { ...STATES, "binary_sensor.kitchen_leak": { ...STATES["binary_sensor.kitchen_leak"], state: "on" } };
   const log = [...LOG, { when: at(17, 52), entity_id: "binary_sensor.kitchen_leak", state: "on" }];
   const card = await make("timeline-card", {}, makeHass({ states, log }));
@@ -172,6 +172,8 @@ test("an active alert turns the pill red and puts a beacon on the roof", async (
   assert.match(html, /<ha-card class="lvl-alert">/);
   assert.match(html, /<span class="bpt">1 alert<\/span>/);
   assert.match(html, /class="beacon"/);
+  // The larger disc of the picture is the alert's, the last entry of the day or not.
+  assert.match(html, /<circle cx="425" cy="35" r="21" fill="#e53935"/);
   assert.match(html, /<button class="ev t-alert" data-id="binary_sensor.kitchen_leak">/);
 });
 
@@ -252,10 +254,9 @@ test("mini card: illustration false is plain collapsed and zoomed, true or omitt
   assert.match(card.shadowRoot.innerHTML, /class="list"/);
 });
 
-test("night: the dark theme lights the lamp and darkens the hall", async () => {
+test("night: the dark theme darkens the hall", async () => {
   const card = await make("timeline-card", {}, makeHass({ themes: { darkMode: true } }));
   assert.match(card.shadowRoot.innerHTML, /class="banner night"/);
-  assert.match(card.shadowRoot.innerHTML, /fill="#ffd257"/);
   const day = await make("timeline-card", { illustration_theme: "day" }, makeHass({ themes: { darkMode: true } }));
   assert.doesNotMatch(day.shadowRoot.innerHTML, /class="banner night"/);
   const plain = await make("timeline-card", { illustration: false });
@@ -292,4 +293,13 @@ test("the editor writes only what differs from the defaults", () => {
   mini.setConfig({ type: "custom:timeline-mini-card" });
   mini.hass = makeHass();
   assert.ok(mini.children[0].schema.some((s) => s.name === "zoom"));
+});
+
+test("the header shows the last five entries, oldest first, the latest one larger", async () => {
+  const card = await make("timeline-card", {});
+  const marks = card.shadowRoot.innerHTML.match(/<div class="marks">[\s\S]*?<\/div>/)[0];
+  assert.equal(marks.match(/<ha-icon /g).length, 5);
+  assert.equal(marks.match(/<span class="big"/g).length, 1);
+  const times = [...marks.matchAll(/<span[^>]*left:([\d.]+)px[^>]*>(\d+:\d+)</g)].map((x) => Number(x[1]));
+  assert.deepEqual(times, [...times].sort((a, b) => b - a));
 });

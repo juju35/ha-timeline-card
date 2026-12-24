@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.0 - 2026-12-24
+
+### Features
+
+- The header shows the timeline itself: the last five entries of the day on their line, with their icon, colour and time, the
+  latest one larger. It was an entrance hall, with a clock and a door.
+- With an active alert, its entry is the one put forward, in a red light that pulses.
+
+### Fixes
+
+- The picture fades where the text begins, so that a long title or status stays readable over it.
+
 ## 1.1.0 - 2026-12-22
 
 ### Features
