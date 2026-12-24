@@ -9,4 +9,8 @@ import "./timeline.js";
 import "./helpers.js";
 import "./base-card.js";
 import "./mini-cards.js";
+import "./scene-kit.js";
+import "./scene-furniture.js";
+import "./scene-timeline.js";
+import "./scene-banner.js";
 import "./common-styles.js";
