@@ -303,3 +303,18 @@ test("the header shows the last five entries, oldest first, the latest one large
   const times = [...marks.matchAll(/<span[^>]*left:([\d.]+)px[^>]*>(\d+:\d+)</g)].map((x) => Number(x[1]));
   assert.deepEqual(times, [...times].sort((a, b) => b - a));
 });
+
+test("the header's entries: the latest at the right, an older alert kept clear of the text", () => {
+  const items = Array.from({ length: 8 }, (_, id) => ({ id, tone: "info", icon: "mdi:x", t: id }));
+  const draw = (alert) => json(tl.headEntries(items, alert, 446)).map((e) => ({ t: e.t, r: e.r, from: e.x - e.r }));
+  assert.deepEqual(draw(null).map((e) => e.t), [0, 1, 2, 3, 4]);
+  assert.equal(draw(null)[0].r, 21, "the latest, larger");
+  for (const id of [0, 1, 2, 3, 4, 6, 7]) {
+    const shown = draw(id);
+    const at = shown.find((e) => e.t === id);
+    assert.equal(at.r, 21, `alert ${id}, larger`);
+    assert.ok(at.from > 300, `alert ${id} at ${at.from}`);
+    assert.deepEqual(shown.map((e) => e.t), shown.map((e) => e.t).sort((a, b) => a - b), "in the order of the day");
+  }
+  assert.deepEqual(json(tl.headEntries([], null, 446)), []);
+});

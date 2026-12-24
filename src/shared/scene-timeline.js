@@ -12,10 +12,10 @@ const TL_COLORS = { ok: "#2e9e44", warm: "#f59e0b", open: "#1e88e5", alert: "#e5
 // put forward, the alert or the last entry.
 // `edge`: the x where the last one ends.
 export const headEntries = (items, alertId, edge) => {
-  const last = items.slice(0, 5);
   const alert = alertId && items.find((i) => i.id === alertId);
-  if (alert && !last.includes(alert)) last[last.length - 1] = alert;
-  const big = alert || last[0];
+  const big = alert || items[0];
+  // Two entries at most after an older alert, so that it stays clear of the header's text.
+  const last = [...items.slice(0, items.indexOf(big)).slice(0, 2), ...items.slice(Math.max(0, items.indexOf(big)))].slice(0, 5);
   let x = edge;
   return last.map((e, i) => {
     const r = e === big ? 21 : 15;

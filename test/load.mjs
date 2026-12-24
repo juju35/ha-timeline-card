@@ -110,7 +110,7 @@ export const load = ({ now } = {}) => {
   const code = [read("shared"), ...cards.map((c) => `{\n${read(c)}}\n`)].join("\n");
   return vm.runInContext(
     `${code}
-    ({ RcCard, RC_I18N, TL_I18N, rcLang, tlCategory, tlTone, tlIcon, tlPart, tlEntry, tlMatch, tlFold, customElements, window,
+    ({ RcCard, RC_I18N, TL_I18N, headEntries, rcLang, tlCategory, tlTone, tlIcon, tlPart, tlEntry, tlMatch, tlFold, customElements, window,
        cards: Object.fromEntries(${JSON.stringify([...cards, "timeline-mini-card"])}.map((t) => [t, customElements.get(t)])) })`,
     ctx,
   );
