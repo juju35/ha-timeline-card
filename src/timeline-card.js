@@ -525,8 +525,7 @@ class TimelineMiniCard extends rcMini(
     // `illustration: false`: the plain mini card, like the full card's plain header.
     const banner = c.illustration !== false;
     if (banner)
-      this.shadowRoot.innerHTML = `<style>${RC_BASE_STYLES}${this.constructor.styles}</style>
-      <ha-card class="lvl-${status.level} bn${dark ? " dk" : ""}">${this._banner(m, line, status)}</ha-card>`;
+      this._fill(`lvl-${status.level} bn${dark ? " dk" : ""}`, this._banner(m, line, status));
     else
       this._paintMini({ level: status.level, icon: "mdi:timeline-clock-outline", status: status.text, chips: line, cls: dark ? " dk" : "", bindChips: false, title: m.name });
     const root = this.shadowRoot;
