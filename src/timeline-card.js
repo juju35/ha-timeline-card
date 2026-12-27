@@ -267,8 +267,19 @@ class TimelineCard extends RcCard {
     </div>`;
   }
 
-  // The status pill's place, on the banner and on the classic header (see tlPlacePill).
+  // A pill on a line of its own leaves it for a moment to be measured: the card keeps the height it had before the
+  // drawing meanwhile, or a page scrolled to its end would move up.
   _fitPill() {
+    const { style } = this;
+    if (style) style.minHeight = `${this._fitHeight || 0}px`;
+    this._measurePill();
+    if (!style) return;
+    style.minHeight = "";
+    this._fitHeight = this.offsetHeight;
+  }
+
+  // The status pill's place, on the banner and on the classic header (see tlPlacePill).
+  _measurePill() {
     for (const row of this.shadowRoot?.querySelectorAll?.(".trow") || []) {
       const banner = row.closest(".banner");
       tlPlacePill(banner || row.closest(".head"), row, banner?.querySelector(".ground"));
@@ -343,14 +354,14 @@ class TimelineCard extends RcCard {
   }
 
   _bindAfter(root) {
-    for (const b of root.querySelectorAll(".ev[data-id]") || []) b.addEventListener("click", () => rcMoreInfo(this, b.dataset.id));
+    for (const b of root.querySelectorAll(".ev[data-id]") || []) rcOn(b, "click", () => rcMoreInfo(this, b.dataset.id));
     for (const b of root.querySelectorAll(".fp") || [])
-      b.addEventListener("click", () => {
+      rcOn(b, "click", () => {
         this._filter = b.dataset.f;
         this._all = false;
         this._render();
       });
-    root.querySelector(".more")?.addEventListener("click", () => {
+    rcOn(root.querySelector(".more"), "click", () => {
       this._all = !this._all;
       this._render();
     });
@@ -530,7 +541,7 @@ class TimelineMiniCard extends rcMini(
       this._paintMini({ level: status.level, icon: "mdi:timeline-clock-outline", status: status.text, chips: line, cls: dark ? " dk" : "", bindChips: false, title: m.name });
     const root = this.shadowRoot;
     if (banner && c.navigation_path) rcBindNav(root.querySelector(".head"), c.navigation_path);
-    for (const el of root.querySelectorAll(".evt[data-id]")) el.addEventListener("click", () => rcMoreInfo(this, el.dataset.id));
+    for (const el of root.querySelectorAll(".evt[data-id]")) rcOn(el, "click", () => rcMoreInfo(this, el.dataset.id));
     this._fitPill();
   }
 }
