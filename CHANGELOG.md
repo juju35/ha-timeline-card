@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.3.3 - 2027-01-01
+
+### Fixes
+- With `hours_to_show`, the card no longer stays on "Loading…": the logbook it reads is shown, and read again every minute.
 
 ### Performance
 - The JavaScript files of the release are minified: they are about a quarter smaller, so dashboards download and read them faster. Nothing else changes.
