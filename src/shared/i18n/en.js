@@ -49,6 +49,7 @@ export default {
     ed_fold_helper: "One row when an entity changes several times in a row",
     ed_show_filters: "Filter pills",
     ed_show_subtitle: "Show subtitle",
+    ed_animations: "Animations",
     ed_illustration: "Illustrated header",
     ed_illustration_theme: "Header theme",
     ed_theme_auto: "Automatic (follows the theme)",

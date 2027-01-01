@@ -53,6 +53,7 @@ export default {
     ed_fold_helper: "Ena vrstica, ko se entiteta večkrat zapored spremeni",
     ed_show_filters: "Filtri",
     ed_show_subtitle: "Prikaži podnaslov",
+    ed_animations: "Animacije",
     ed_illustration: "Ilustrirana glava",
     ed_illustration_theme: "Tema glave",
     ed_theme_auto: "Samodejno (sledi temi)",

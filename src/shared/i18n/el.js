@@ -49,6 +49,7 @@ export default {
     ed_fold_helper: "Μία γραμμή όταν μια οντότητα αλλάζει πολλές φορές στη σειρά",
     ed_show_filters: "Φίλτρα",
     ed_show_subtitle: "Εμφάνιση υπότιτλου",
+    ed_animations: "Κινούμενα σχέδια",
     ed_illustration: "Εικονογραφημένη κεφαλίδα",
     ed_illustration_theme: "Θέμα κεφαλίδας",
     ed_theme_auto: "Αυτόματο (ακολουθεί το θέμα)",

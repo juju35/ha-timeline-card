@@ -51,6 +51,7 @@ export default {
     ed_fold_helper: "Одна строка, когда объект меняется несколько раз подряд",
     ed_show_filters: "Фильтры",
     ed_show_subtitle: "Показывать подзаголовок",
+    ed_animations: "Анимации",
     ed_illustration: "Иллюстрированный заголовок",
     ed_illustration_theme: "Тема заголовка",
     ed_theme_auto: "Автоматически (по теме)",

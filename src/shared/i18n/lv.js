@@ -51,6 +51,7 @@ export default {
     ed_fold_helper: "Viena rinda, ja entītija mainās vairākas reizes pēc kārtas",
     ed_show_filters: "Filtri",
     ed_show_subtitle: "Rādīt apakšvirsrakstu",
+    ed_animations: "Animācijas",
     ed_illustration: "Ilustrēta galvene",
     ed_illustration_theme: "Galvenes motīvs",
     ed_theme_auto: "Automātiski (pēc motīva)",

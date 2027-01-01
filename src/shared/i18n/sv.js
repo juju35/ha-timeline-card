@@ -49,6 +49,7 @@ export default {
     ed_fold_helper: "En rad när en entitet ändras flera gånger i rad",
     ed_show_filters: "Filterknappar",
     ed_show_subtitle: "Visa underrubrik",
+    ed_animations: "Animationer",
     ed_illustration: "Illustrerad rubrik",
     ed_illustration_theme: "Rubrikens tema",
     ed_theme_auto: "Automatiskt (följer temat)",

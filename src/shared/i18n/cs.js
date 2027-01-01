@@ -51,6 +51,7 @@ export default {
     ed_fold_helper: "Jeden řádek, když se entita změní několikrát za sebou",
     ed_show_filters: "Filtry",
     ed_show_subtitle: "Zobrazit podtitul",
+    ed_animations: "Animace",
     ed_illustration: "Ilustrovaná hlavička",
     ed_illustration_theme: "Motiv hlavičky",
     ed_theme_auto: "Automaticky (podle motivu)",

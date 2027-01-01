@@ -51,6 +51,7 @@ export default {
     ed_fold_helper: "Один рядок, коли об'єкт змінюється кілька разів поспіль",
     ed_show_filters: "Фільтри",
     ed_show_subtitle: "Показувати підзаголовок",
+    ed_animations: "Анімації",
     ed_illustration: "Ілюстрований заголовок",
     ed_illustration_theme: "Тема заголовка",
     ed_theme_auto: "Автоматично (за темою)",

@@ -49,6 +49,7 @@ export default {
     ed_fold_helper: "Egy sor, ha egy entitás többször egymás után változik",
     ed_show_filters: "Szűrők",
     ed_show_subtitle: "Alcím megjelenítése",
+    ed_animations: "Animációk",
     ed_illustration: "Illusztrált fejléc",
     ed_illustration_theme: "Fejléc témája",
     ed_theme_auto: "Automatikus (követi a témát)",
