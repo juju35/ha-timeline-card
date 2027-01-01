@@ -49,6 +49,7 @@ export default {
     ed_fold_helper: "Eine Zeile, wenn sich eine Entität mehrmals hintereinander ändert",
     ed_show_filters: "Filter-Chips",
     ed_show_subtitle: "Untertitel anzeigen",
+    ed_animations: "Animationen",
     ed_illustration: "Illustrierte Kopfzeile",
     ed_illustration_theme: "Design der Kopfzeile",
     ed_theme_auto: "Automatisch (folgt dem Design)",

@@ -49,6 +49,7 @@ export default {
     ed_fold_helper: "Én linje, når en enhed ændres flere gange i træk",
     ed_show_filters: "Filterknapper",
     ed_show_subtitle: "Vis undertitel",
+    ed_animations: "Animationer",
     ed_illustration: "Illustreret overskrift",
     ed_illustration_theme: "Overskriftens tema",
     ed_theme_auto: "Automatisk (følger temaet)",

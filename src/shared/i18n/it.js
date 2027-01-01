@@ -49,6 +49,7 @@ export default {
     ed_fold_helper: "Una sola riga quando un'entità cambia più volte di seguito",
     ed_show_filters: "Filtri",
     ed_show_subtitle: "Mostra sottotitolo",
+    ed_animations: "Animazioni",
     ed_illustration: "Intestazione illustrata",
     ed_illustration_theme: "Tema dell'intestazione",
     ed_theme_auto: "Automatico (segue il tema)",

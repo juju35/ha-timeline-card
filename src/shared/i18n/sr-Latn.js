@@ -51,6 +51,7 @@ export default {
     ed_fold_helper: "Jedan red kada se entitet promeni više puta zaredom",
     ed_show_filters: "Filteri",
     ed_show_subtitle: "Prikaži podnaslov",
+    ed_animations: "Animacije",
     ed_illustration: "Ilustrovano zaglavlje",
     ed_illustration_theme: "Tema zaglavlja",
     ed_theme_auto: "Automatski (prati temu)",

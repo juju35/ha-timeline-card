@@ -51,6 +51,7 @@ export default {
     ed_fold_helper: "Un singur rând când o entitate se schimbă de mai multe ori la rând",
     ed_show_filters: "Filtre",
     ed_show_subtitle: "Afișează subtitlul",
+    ed_animations: "Animații",
     ed_illustration: "Antet ilustrat",
     ed_illustration_theme: "Tema antetului",
     ed_theme_auto: "Automat (urmează tema)",

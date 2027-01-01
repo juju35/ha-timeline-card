@@ -51,6 +51,7 @@ export default {
     ed_fold_helper: "Један ред када се ентитет промени више пута заредом",
     ed_show_filters: "Филтери",
     ed_show_subtitle: "Прикажи поднаслов",
+    ed_animations: "Анимације",
     ed_illustration: "Илустровано заглавље",
     ed_illustration_theme: "Тема заглавља",
     ed_theme_auto: "Аутоматски (прати тему)",
