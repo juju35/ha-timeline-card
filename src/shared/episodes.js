@@ -18,7 +18,7 @@ const EP_LASTING = new Set(["light", "switch", "fan", "vacuum", "media_player", 
 export const epActive = (i) => {
   if (!i.id || !i.rawState || i.domain === "alarm_control_panel") return i.tone === "alert";
   if (i.cat === "devices") return EP_LASTING.has(i.domain) && i.tone !== "idle";
-  return i.cat === "people" ? i.rawState !== "not_home" : i.tone === "open" || i.tone === "alert";
+  return i.cat === "people" ? !["not_home", "unknown", "unavailable"].includes(i.rawState) : i.tone === "open" || i.tone === "alert";
 };
 
 const epMake = (kind, items, main, now, last) => {
@@ -116,7 +116,7 @@ export const tlSpans = (items, now) => {
   return out;
 };
 
-// One lane per room, and one per person; `other` names the one of the entities without a room. The latest first.
+// One lane per room, and one per person; `other` names the one of the entities without a room. By name, so that no line moves when something happens.
 export const tlLanes = (items, other) => {
   const lanes = new Map();
   for (const i of [...items].sort((a, b) => b.t - a.t)) {
@@ -126,5 +126,5 @@ export const tlLanes = (items, other) => {
     if (!lanes.has(key)) lanes.set(key, { key, name: person ? i.title : i.room || other, person, items: [] });
     lanes.get(key).items.push(i);
   }
-  return [...lanes.values()].sort((a, b) => Number(a.person) - Number(b.person));
+  return [...lanes.values()].sort((a, b) => Number(a.person) - Number(b.person) || Number(!a.key) - Number(!b.key) || a.name.localeCompare(b.name));
 };

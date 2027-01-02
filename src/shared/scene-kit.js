@@ -37,11 +37,6 @@ export const dotSvg = (x, y, r, f, e = "") =>
 export const pathSvg = (d, f = "none", s = null, w = 2, e = "") =>
   `<path d="${d}" fill="${f}"${s ? ` stroke="${s}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"` : ""} ${e}/>`;
 
-// A halo around (x, y), in the colour of a light.
-export const glowSvg = (x, y, r, c, o = 0.6, ry = null) => {
-  const i = nextId();
-  return `<radialGradient id="${i}"><stop offset="0" stop-color="${c}" stop-opacity="${o}"/><stop offset=".45" stop-color="${c}" stop-opacity="${o * 0.45}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient><ellipse cx="${x}" cy="${y}" rx="${r}" ry="${ry || r}" fill="url(#${i})"/>`;
-};
 export const band = (y, h, c) =>
   rectSvg(-1200, y, 1656, h, c);
 export const tiled = (w, h, inner, x, y, ww, hh, e = "") => {

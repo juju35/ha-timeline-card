@@ -19,6 +19,18 @@ const tlWithoutRoom = (title, room) => {
   return rest ? rest[0].toUpperCase() + rest.slice(1) : title;
 };
 
+// Intl's formatters are slow to make: one of each kind per language.
+const tlFormats = new Map();
+const tlFormat = (Kind, lang, options) => {
+  const key = `${Kind.name} ${lang} ${JSON.stringify(options)}`;
+  if (!tlFormats.has(key)) tlFormats.set(key, new Kind(lang, options));
+  return tlFormats.get(key);
+};
+// "Relive the day" goes from the first entry to the last in this many steps at most.
+const TL_PLAY_STEPS = 60;
+// A finger has to move this far sideways (px) to drag the cursor: the page still scrolls from the lines.
+const TL_DRAG_PX = 6;
+
 // ── Banner ───────────────────────────────────────────────────────────────────
 // The status pill's place, decided by measurement after each render and each new width (the same rule on every
 // card): on the title row, right after the title, only when the whole title and the pill's whole label fit there;
@@ -59,24 +71,29 @@ const tlPlacePill = (head, row, ground) => {
   }
 };
 
-// The items of a line that would touch one of those kept (the last in the line first, they matter most) are hidden; the
-// first and the last stay inside the line.
-const tlKeepApart = (line) => {
-  const frame = line.getBoundingClientRect();
-  if (!frame.width) return;
-  const kept = [];
-  for (const n of [...line.children].reverse()) {
-    n.style.visibility = "";
-    n.style.marginLeft = "";
-    let box = n.getBoundingClientRect();
-    const off = line.classList.contains("pts") ? 0 : Math.max(0, frame.left - box.left) - Math.max(0, box.right - frame.right);
-    if (off) {
-      n.style.marginLeft = `${off}px`;
-      box = { left: box.left + off, right: box.right + off };
+// On each line, the items that would touch one of those kept (the last in the line first, they matter most) are hidden, and
+// the labels stay inside the line. Every item is measured before any is changed: one layout for all of them.
+const tlKeepApart = (lines) => {
+  const all = [...lines].map((line) => ({ line, marks: line.classList.contains("pts"), items: [...line.children].reverse() }));
+  for (const { items } of all)
+    for (const n of items) {
+      if (n.style.visibility) n.style.visibility = "";
+      if (n.style.marginLeft) n.style.marginLeft = "";
     }
-    const gap = line.classList.contains("pts") ? -4 : 5;
-    if (kept.some((k) => box.left < k.right + gap && box.right > k.left - gap)) n.style.visibility = "hidden";
-    else kept.push(box);
+  const read = all.map(({ line, items }) => [line.getBoundingClientRect(), items.map((n) => n.getBoundingClientRect())]);
+  for (const [l, { marks, items }] of all.entries()) {
+    const [frame, boxes] = read[l];
+    if (!frame.width) continue;
+    const gap = marks ? -4 : 5;
+    const kept = [];
+    for (const [i, n] of items.entries()) {
+      const off = marks ? 0 : Math.max(0, frame.left - boxes[i].left) - Math.max(0, boxes[i].right - frame.right);
+      const left = boxes[i].left + off;
+      const right = boxes[i].right + off;
+      if (off) n.style.marginLeft = `${off}px`;
+      if (kept.some((k) => left < k.right + gap && right > k.left - gap)) n.style.visibility = "hidden";
+      else kept.push({ left, right });
+    }
   }
 };
 
@@ -90,16 +107,18 @@ class TimelineCard extends RcCard {
     return {};
   }
 
+  // About 50 px each: the header, the views, the line and the buttons, then the episodes.
   getCardSize() {
-    return 6;
+    return 6 + 2 * (this._viewNow() === "rooms" ? 3 : this._maxEpisodes());
+  }
+
+  _maxEpisodes() {
+    return Math.max(1, Math.round(Number(this._config?.max_episodes) || 4));
   }
 
   connectedCallback() {
     super.connectedCallback?.();
-    this._timer ??= setInterval(() => {
-      this._sig = null;
-      this._render();
-    }, TL_REFRESH);
+    this._timer ??= setInterval(() => this._render(), TL_REFRESH);
     // The logbook is read once the card is on screen (a card further down the dashboard asks for nothing until then).
     if (typeof IntersectionObserver === "function" && !this._seen) {
       this._io ??= new IntersectionObserver((entries) => {
@@ -119,7 +138,10 @@ class TimelineCard extends RcCard {
       if (w === this._fitWidth) return;
       this._fitWidth = w;
       cancelAnimationFrame(this._fitFrame);
-      this._fitFrame = requestAnimationFrame(() => this._fitPill());
+      this._fitFrame = requestAnimationFrame(() => {
+        this._held = 0;
+        this._fitPill();
+      });
     });
     this._resize.observe(this);
   }
@@ -133,6 +155,9 @@ class TimelineCard extends RcCard {
     this._resize?.disconnect();
     this._fitWidth = undefined;
     if (this._fitFrame) cancelAnimationFrame(this._fitFrame);
+    if (this._seekFrame) cancelAnimationFrame(this._seekFrame);
+    this._seekFrame = undefined;
+    this._drag = null;
     // Left (another view): back to the configured view, the episodes, the first events, every category and live mode.
     this._replayStop();
     this._replayAt = null;
@@ -156,14 +181,19 @@ class TimelineCard extends RcCard {
     return d.getTime();
   }
 
-  // The logbook over the window, through the WebSocket (`logbook/get_events`), else the REST API.
+  // The logbook over the window, through the WebSocket (`logbook/get_events`), else the REST API. Read once in full, then
+  // only from two minutes before the last reading (the recorder writes a little late): the day is not read again and
+  // again. A reading that fails keeps what the card already has.
   async _fetch(key, start) {
     const h = this._hass;
     if (this._busy) return;
     this._busy = true;
     const ids = this._config.entities || [];
-    const from = new Date(start).toISOString();
-    const to = new Date(Date.now()).toISOString();
+    const had = this._log?.key === key ? this._log.list : null;
+    const now = Date.now();
+    const since = had ? Math.max(start, this._log.at - 2 * TL_REFRESH) : start;
+    const from = new Date(since).toISOString();
+    const to = new Date(now).toISOString();
     let list = null;
     try {
       if (h.callWS) list = await h.callWS({ type: "logbook/get_events", start_time: from, end_time: to, ...(ids.length ? { entity_ids: ids } : {}) });
@@ -173,62 +203,83 @@ class TimelineCard extends RcCard {
     } finally {
       this._busy = false;
     }
-    this._log = { key, at: Date.now(), list: Array.isArray(list) ? list : null };
-    this._sig = null;
+    if (!Array.isArray(list)) this._log = { key, at: had ? this._log.at : now, tried: now, list: had };
+    else {
+      const between = (entries, min, max) => entries.filter((e) => ((t) => t >= min && t < max)(tlEntry(e)?.t));
+      this._log = { key, at: now, tried: now, list: had ? [...between(had, start, since), ...between(list, since, Number.POSITIVE_INFINITY)] : list };
+    }
     this._render();
   }
 
-  // Every entry of the window, newest first, with its category, tone, icon, text and part of the day.
+  // The entries of the logbook `list` since `start`, newest first, each with its category, tone, icon, text, room and part
+  // of the day. Worked out again only for a new reading, or when what it depends on has changed: Home Assistant updates
+  // the card several times a second.
+  _entries(list, start) {
+    const h = this._hass;
+    const c = this._config;
+    return rcMemo((this._memo ||= {}), "entries", [list, start, c, this._lang(), h.entities, h.devices, h.areas, h.formatEntityState], () => {
+      const only = c.entities?.length ? new Set(c.entities) : null;
+      // What does not change from one entry of an entity to the next; null when it is left out.
+      const known = new Map();
+      const about = (id) => {
+        if ((only && !only.has(id)) || (c.exclude || []).some((p) => tlMatch(id, p))) return null;
+        const so = h.states?.[id];
+        const area = tlArea(h, id);
+        return { so, cat: tlCategory(id, so), deviceClass: tlClass(so), room: area?.name || "", roomType: placeOf(area) };
+      };
+      const items = [];
+      for (const raw of list) {
+        const e = tlEntry(raw);
+        if (!e || e.t < start) continue;
+        if (!known.has(e.id)) known.set(e.id, about(e.id));
+        const entity = known.get(e.id);
+        if (!entity) continue;
+        const { so, ...shared } = entity;
+        items.push({
+          ...shared,
+          id: e.id,
+          t: e.t,
+          tone: tlTone(shared.cat, e.state),
+          icon: tlIcon(e.id, so, e.state),
+          title: e.name || so?.attributes?.friendly_name || e.id,
+          line: e.message || (so && h.formatEntityState ? h.formatEntityState(so, e.state) : e.state),
+          rawState: e.state,
+          part: tlPart(e.t),
+          domain: tlDomain(e.id) || e.domain,
+        });
+      }
+      return items.sort((a, b) => b.t - a.t);
+    });
+  }
+
+  // What the card shows: the entries, how many of each category, the active alerts and the line of time. `now` is the
+  // minute under way: nothing moves within it.
   _collect() {
     const h = this._hass;
     const c = this._config;
-    const now = Date.now();
-    const start = this._start(now);
-    // The last hours start a little later at every draw: only midnight's start belongs in the key, else it never matches.
+    const clock = Date.now();
+    const minute = Math.floor(clock / 60000) * 60000;
+    const start = this._start(minute);
+    // The last hours start a little later every minute: only midnight's start belongs in the key, else it never matches.
     const key = JSON.stringify([c.entities || [], c.hours_to_show || 0, Number(c.hours_to_show) > 0 ? 0 : start]);
     const log = this._log;
-    const stale = !log || log.key !== key || now - log.at >= TL_REFRESH;
-    if (this._visible() && stale && (h.callWS || h.callApi)) this._fetch(key, start);
-    const base = { name: c.title || (Number(c.hours_to_show) > 0 ? this._t("title_hours", { n: Number(c.hours_to_show) }) : this._t("title")), now, items: [], counts: {}, alerts: 0 };
+    const stale = !log || log.key !== key || clock - log.tried >= TL_REFRESH;
+    if (this._visible() && stale && !globalThis.document?.hidden && (h.callWS || h.callApi)) this._fetch(key, start);
+    const base = { name: c.title || (Number(c.hours_to_show) > 0 ? this._t("title_hours", { n: Number(c.hours_to_show) }) : this._t("title")), now: minute, items: [], counts: {}, alerts: 0 };
     if (!log || log.key !== key) return { ...base, state: "loading" };
     if (!log.list) return { ...base, state: "error" };
-    const only = c.entities?.length ? new Set(c.entities) : null;
-    const items = [];
-    for (const raw of log.list) {
-      const e = tlEntry(raw);
-      if (!e || e.t < start) continue;
-      if (only && !only.has(e.id)) continue;
-      if ((c.exclude || []).some((p) => tlMatch(e.id, p))) continue;
-      const so = h.states?.[e.id];
-      const cat = tlCategory(e.id, so);
-      const area = tlArea(h, e.id);
-      const formatted = e.message || (so && h.formatEntityState ? h.formatEntityState(so, e.state) : e.state);
-      items.push({
-        id: e.id,
-        t: e.t,
-        cat,
-        tone: tlTone(cat, e.state),
-        icon: tlIcon(e.id, so, e.state),
-        title: e.name || so?.attributes?.friendly_name || e.id,
-        line: formatted,
-        rawState: e.state,
-        part: tlPart(e.t),
-        domain: tlDomain(e.id) || e.domain,
-        deviceClass: tlClass(so),
-        room: area?.name || "",
-        roomType: placeOf(area),
-      });
-    }
-    items.sort((a, b) => b.t - a.t);
-    const replayTimes = [...new Set(items.filter((i) => i.id && i.rawState).map((i) => i.t))].sort((a, b) => a - b);
-    // The line of time: from the hour of the first entry (or the start of the last hours) to now.
-    const first = Number(c.hours_to_show) > 0 ? start : Math.floor((items.at(-1)?.t ?? now) / 3600000) * 3600000;
-    const range = { min: Math.min(first, now - 1), max: now, times: replayTimes };
-    const counts = Object.fromEntries(TL_CATS.map((k) => [k, items.filter((i) => i.cat === k).length]));
+    const items = this._entries(log.list, start);
+    const fixed = rcMemo(this._memo, "counts", [items], () => ({
+      counts: Object.fromEntries(TL_CATS.map((k) => [k, items.filter((i) => i.cat === k).length])),
+      alertIds: [...new Set(items.filter((i) => i.cat === "alerts").map((i) => i.id))],
+      times: [...new Set(items.filter((i) => i.id && i.rawState).map((i) => i.t))].sort((a, b) => a - b),
+    }));
     // The alerts still active: an alert entity whose current state is an alert.
-    const active = items.filter((i) => i.cat === "alerts" && tlTone("alerts", h.states?.[i.id]?.state) === "alert");
-    const alerts = new Set(active.map((i) => i.id)).size;
-    return { ...base, state: items.length ? "ok" : "empty", items, counts, alerts, range };
+    const alerts = fixed.alertIds.filter((id) => tlTone("alerts", h.states?.[id]?.state) === "alert").length;
+    const now = Math.max(minute, items[0]?.t ?? 0);
+    // The line of time: from the hour of the first entry (or the start of the last hours) to now.
+    const first = Number(c.hours_to_show) > 0 ? start : new Date(items.at(-1)?.t ?? now).setMinutes(0, 0, 0);
+    return { ...base, now, state: items.length ? "ok" : "empty", items, counts: fixed.counts, alerts, range: { min: Math.min(first, now - 60000), max: now, times: fixed.times } };
   }
 
   _night() {
@@ -243,7 +294,7 @@ class TimelineCard extends RcCard {
 
   _time(t) {
     try {
-      return new Intl.DateTimeFormat(this._lang(), { hour: "numeric", minute: "2-digit" }).format(new Date(t));
+      return tlFormat(Intl.DateTimeFormat, this._lang(), { hour: "numeric", minute: "2-digit" }).format(new Date(t));
     } catch {
       return new Date(t).toTimeString().slice(0, 5);
     }
@@ -251,7 +302,7 @@ class TimelineCard extends RcCard {
 
   _date(t) {
     try {
-      return new Intl.DateTimeFormat(this._lang(), { weekday: "long", day: "numeric", month: "long" }).format(new Date(t));
+      return tlFormat(Intl.DateTimeFormat, this._lang(), { weekday: "long", day: "numeric", month: "long" }).format(new Date(t));
     } catch {
       return new Date(t).toDateString();
     }
@@ -261,7 +312,7 @@ class TimelineCard extends RcCard {
   _ago(t, now) {
     const min = Math.round((now - t) / 60000);
     try {
-      const f = new Intl.RelativeTimeFormat(this._lang(), { numeric: "auto" });
+      const f = tlFormat(Intl.RelativeTimeFormat, this._lang(), { numeric: "auto" });
       return min < 60 ? f.format(-Math.max(0, min), "minute") : f.format(-Math.round(min / 60), "hour");
     } catch {
       return `${min} min`;
@@ -286,7 +337,7 @@ class TimelineCard extends RcCard {
   // The episodes: all of them for the line of time, and those known at the moment looked at.
   _story(m) {
     const at = this._at(m);
-    const all = tlEpisodes(m.items, m.now);
+    const all = rcMemo((this._memo ||= {}), "episodes", [m.items, m.now], () => tlEpisodes(m.items, m.now));
     return { at, all, seen: at == null ? all : tlEpisodes(m.items.filter((i) => i.t <= at), at) };
   }
 
@@ -298,10 +349,10 @@ class TimelineCard extends RcCard {
     const e = story.seen[0];
     const spec = sceneOf(e);
     const alert = m.alerts > 0;
-    const draw = (k) => `<g transform="translate(352 80)">${placeSvg(k, spec)}</g>${alert ? `<g class="beacon">${glowSvg(398, 24, 60, "#e53935", 0.55)}</g>${dotSvg(398, 24, 13, "#ffffff")}${dotSvg(398, 24, 11, "#e53935")}` : ""}`;
-    const active = alert && (story.all.find((x) => x.kind === "alert" && x.ongoing)?.main.icon || "mdi:alert");
-    const marks = active ? `<ha-icon icon="${rcEsc(active)}" style="${markAt(398, 24)};--mdc-icon-size:15px"></ha-icon>` : "";
-    const scene = bannerScene({ wall: placeWall(spec), night, state: { spec, alert }, draw, marks });
+    // An active alert: its icon on a red disc, in a light that pulses (HTML, so that only its opacity is redrawn).
+    const icon = alert && (story.all.find((x) => x.kind === "alert" && x.ongoing)?.main.icon || "mdi:alert");
+    const marks = icon ? `<span class="beacon" style="${markAt(398, 24)}"></span><span class="al" style="${markAt(398, 24)}"><ha-icon icon="${rcEsc(icon)}"></ha-icon></span>` : "";
+    const scene = bannerScene({ wall: placeWall(spec), night, state: spec, draw: (k) => `<g transform="translate(352 80)">${placeSvg(k, spec)}</g>`, marks });
     const chip = `<span class="bpill" title="${rcEsc(status.text)}" aria-label="${rcEsc(status.text)}"><span class="bdot"></span><span class="bpt">${rcEsc(status.text)}</span></span>`;
     return `
       <div class="banner${night ? " night" : ""}">
@@ -324,12 +375,26 @@ class TimelineCard extends RcCard {
   }
 
   // A pill on a line of its own leaves it for a moment to be measured: the card keeps the height it had before the
-  // drawing meanwhile, or a page scrolled to its end would move up.
+  // drawing meanwhile, or a page scrolled to its end would move up. Going back in time, where each moment has more or
+  // less to show, the card only grows: the page and the buttons under the finger stay where they are.
   _fitPill() {
     const { style } = this;
     if (style) style.minHeight = `${this._fitHeight || 0}px`;
     this._measurePill();
     if (!style) return;
+    const card = this.shadowRoot?.querySelector("ha-card.hold");
+    if (card?.style) {
+      this._held ||= this._fitHeight || 0;
+      card.style.minHeight = `${this._held}px`;
+      // One more episode, only where there is room for it.
+      const spare = card.querySelector(".spare");
+      if (spare && card.offsetHeight > this._held) spare.style.display = "none";
+      this._held = Math.max(this._held, card.offsetHeight);
+    } else if (this._held) {
+      this._held = 0;
+      const live = this.shadowRoot.querySelector("ha-card");
+      if (live?.style) live.style.minHeight = "";
+    }
     style.minHeight = "";
     this._fitHeight = this.offsetHeight;
   }
@@ -341,7 +406,7 @@ class TimelineCard extends RcCard {
       tlPlacePill(banner || row.closest(".head"), row, banner?.querySelector(".ground"));
     }
     fitScene(this.shadowRoot, ".head :is(.title, .subt, .bpill, .evt)", 0.55);
-    for (const line of this.shadowRoot?.querySelectorAll?.(".names, .pts, .hours") || []) tlKeepApart(line);
+    tlKeepApart(this.shadowRoot?.querySelectorAll?.(".names, .pts, .hours") || []);
   }
 
   // The filter pills: every category with entries, after "All"; a lone category needs no filter.
@@ -391,7 +456,8 @@ class TimelineCard extends RcCard {
         this._render();
         return;
       }
-      const next = cur.find((t) => t > this._replayAt);
+      const done = cur.findLastIndex((t) => t <= this._replayAt);
+      const next = done === cur.length - 1 ? null : cur[Math.min(done + Math.ceil(cur.length / TL_PLAY_STEPS), cur.length - 1)];
       if (next == null) {
         this._replayStop();
         this._render();
@@ -407,7 +473,7 @@ class TimelineCard extends RcCard {
   _replayStep(m, way) {
     this._replayStop();
     const at = this._at(m) ?? m.now;
-    const times = tlEpisodes(m.items, m.now).map((e) => e.from).sort((a, b) => a - b);
+    const times = this._story(m).all.map((e) => e.from).sort((a, b) => a - b);
     const next = way < 0 ? times.findLast((t) => t < at) : times.find((t) => t > at);
     this._replayAt = next ?? (way < 0 ? (times[0] ?? null) : null);
     this._render();
@@ -418,7 +484,7 @@ class TimelineCard extends RcCard {
     const min = Math.max(0, Math.round(ms / 60000));
     const unit = (n, u) => {
       try {
-        return new Intl.NumberFormat(this._lang(), { style: "unit", unit: u, unitDisplay: "short" }).format(n);
+        return tlFormat(Intl.NumberFormat, this._lang(), { style: "unit", unit: u, unitDisplay: "short" }).format(n);
       } catch {
         return `${n} ${u === "hour" ? "h" : "min"}`;
       }
@@ -451,7 +517,8 @@ class TimelineCard extends RcCard {
     const long = e.to - (e.ongoing ? e.since : e.from);
     const facts = [e.room !== name && e.room, long >= 60000 && this._span(long)].filter(Boolean).join(" · ");
     const h = new Date(e.from).getHours() + new Date(e.from).getMinutes() / 60;
-    const key = `${e.kind}-${e.from}-${e.main.id}`;
+    // The same from one reading to the next, when new entries join the episode.
+    const key = `${e.kind}-${e.from}-${e.items.at(-1).id}`;
     const open = this._opened === key;
     const rows = open ? `<div class="gr eprows">${e.items.map((r, i) => this._row(r, i === e.items.length - 1)).join("")}</div>` : "";
     return `<button class="ep t-${e.tone}${current ? " now" : ""}" data-key="${rcEsc(key)}" aria-expanded="${open}">
@@ -460,13 +527,59 @@ class TimelineCard extends RcCard {
     </button>${rows}`;
   }
 
-  // The cursor over a line of time: what moves it (a range input over the whole line), its bar and its time.
+  // The cursor over a line of time: its bar, its time, and what moves it: a range input for the keyboard, and the whole
+  // line for a pointer (on iOS a range input only follows a finger put on its thumb).
   _cursor(m, at) {
     const live = at == null;
     const x = tlShare(live ? m.range.max : at, m.range);
     const text = live ? this._t("replay_live") : this._time(at);
-    const input = this._config.show_replay === false ? "" : `<input class="rslider" data-k="replay-slider" type="range" min="${m.range.min}" max="${m.range.max}" step="1000" value="${live ? m.range.max : at}" aria-label="${rcEsc(this._t("replay_label"))}" aria-valuetext="${rcEsc(text)}">`;
+    const input = this._config.show_replay === false ? "" : `<input class="rslider" data-k="replay-slider" type="range" min="${m.range.min}" max="${m.range.max}" step="60000" value="${live ? m.range.max : at}" aria-label="${rcEsc(this._t("replay_label"))}" aria-valuetext="${rcEsc(text)}"><div class="scrub" data-key="scrub"></div>`;
     return `<i class="cur" style="left:${x}%"></i><span class="bub" style="--x:${x}%">${rcEsc(text)}</span>${input}`;
+  }
+
+  // A mouse moves the cursor at once; a finger taps the line, or drags it sideways.
+  _bindScrub(el) {
+    rcOn(el, "pointerdown", (ev) => {
+      if (ev.button !== 0) return;
+      const mouse = ev.pointerType !== "touch";
+      this._drag = { x: ev.clientX, on: mouse };
+      if (!mouse) return;
+      el.setPointerCapture(ev.pointerId);
+      this._seek(ev.clientX);
+    });
+    rcOn(el, "pointermove", (ev) => {
+      if (!this._drag) return;
+      this._drag.on ||= Math.abs(ev.clientX - this._drag.x) > TL_DRAG_PX;
+      if (this._drag.on) this._seek(ev.clientX);
+    });
+    rcOn(el, "pointerup", (ev) => {
+      if (this._drag) this._seek(ev.clientX);
+      this._drag = null;
+    });
+    // The page scrolls instead.
+    rcOn(el, "pointercancel", () => {
+      this._drag = null;
+    });
+  }
+
+  // The moment under `x` (px in the page), once per frame at most; live at the end of the line.
+  _seek(x) {
+    this._seekX = x;
+    this._seekFrame ??= requestAnimationFrame(() => {
+      this._seekFrame = undefined;
+      const box = this.shadowRoot.querySelector(".scrub")?.getBoundingClientRect();
+      const range = this._items?.range;
+      if (!box?.width || !range) return;
+      const share = (this._seekX - box.left) / box.width;
+      this._goTo(range.min + Math.max(0, share) * (range.max - range.min), range);
+    });
+  }
+
+  _goTo(t, { max }) {
+    this._replayStop();
+    const at = Math.round(t / 60000) * 60000;
+    this._replayAt = at >= max ? null : at;
+    this._render();
   }
 
   // The day on one line, its episodes on it.
@@ -486,16 +599,18 @@ class TimelineCard extends RcCard {
     const lanes = tlLanes(m.items, this._t("replay_other"));
     const px = (t) => tlShare(t, m.range);
     const labels = lanes.map((l) => {
-      const e = l.items.find((i) => i.t <= now);
-      const main = l.items.find((i) => i.t <= now && epActive(i) && !l.items.some((x) => x.id === i.id && x.t > i.t && x.t <= now)) || e;
+      // The latest state of each entity by then, one that is on or open first.
+      const seenIds = new Set();
+      const latest = l.items.filter((i) => i.t <= now && !seenIds.has(i.id) && seenIds.add(i.id));
+      const main = latest.find(epActive) || latest[0];
       const line = main ? (l.person ? main.line : `${tlWithoutRoom(main.title, l.name)} · ${main.line}`) : "";
-      return `<button class="lane t-${main?.tone ?? "idle"}" data-id="${rcEsc((main || l.items[0]).id)}" title="${rcEsc(line)}"><span class="en">${rcEsc(l.name)}</span><span class="es">${rcEsc(line)}</span></button>`;
+      return `<button class="lane t-${main?.tone ?? "idle"}" data-key="${rcEsc(`lane-${l.key}`)}" data-e="${rcEsc((main || l.items[0]).id)}" title="${rcEsc(line)}"><span class="en">${rcEsc(l.name)}</span><span class="es">${rcEsc(line)}</span></button>`;
     });
     const rows = lanes.map((l) => {
       // Of the entries at the same place on the line, the latest.
       const marks = [];
       for (const i of l.items) if ((i.tone !== "idle" || l.person) && !(marks[0] && px(marks[0].t) - px(i.t) < 1)) marks.unshift(i);
-      return `<div class="row"><i class="rail"></i>${tlSpans(l.items, m.now).map((s) => `<i class="seg t-${s.tone}${s.from > now ? " fut" : ""}" style="${tlPlace(s.from, s.to, m.range, 7)}"></i>`).join("")}<div class="pts">${marks.map((i) => `<span class="pt2 t-${i.tone}${i.t > now ? " fut" : ""}" style="left:${px(i.t)}%"><ha-icon icon="${rcEsc(i.icon)}"></ha-icon></span>`).join("")}</div></div>`;
+      return `<div class="row" data-key="${rcEsc(`row-${l.key}`)}"><i class="rail"></i>${tlSpans(l.items, m.now).map((s) => `<i class="seg t-${s.tone}${s.from > now ? " fut" : ""}" style="${tlPlace(s.from, s.to, m.range, 7)}"></i>`).join("")}<div class="pts">${marks.map((i) => `<span class="pt2 t-${i.tone}${i.t > now ? " fut" : ""}" style="left:${px(i.t)}%"><ha-icon icon="${rcEsc(i.icon)}"></ha-icon></span>`).join("")}</div></div>`;
     });
     const bands = all.map((e) => `<i class="band t-${e.tone}${e.from === seen[0]?.from ? " on" : ""}" style="${tlPlace(e.from, e.mark, m.range, 14)}"></i>`);
     return `<div class="rooms"><div class="lanes">${labels.join("")}</div><div class="plot">${bands.join("")}${rows.join("")}${this._cursor(m, at)}<div class="hours">${this._hours(m.range)}</div></div></div>`;
@@ -503,15 +618,14 @@ class TimelineCard extends RcCard {
 
   // The hours under the lines, five or six at most (the days over several days).
   _hours({ min, max }) {
-    const hour = 3600000;
-    const step = [1, 2, 3, 4, 6, 12, 24, 48].find((h) => (max - min) / (h * hour) <= 6) * hour;
-    const zero = new Date(min);
-    zero.setHours(0, 0, 0, 0);
+    const step = [1, 2, 3, 4, 6, 12, 24, 48].find((h) => (max - min) / (h * 3600000) <= 6);
+    // From midnight, on the clock: a day of 23 or 25 hours keeps its round hours.
+    const d = new Date(min);
+    d.setHours(0, 0, 0, 0);
+    const text = step >= 24 ? { weekday: "short" } : { hour: "numeric" };
     let out = "";
-    for (let t = zero.getTime(); t <= max; t += step) {
-      if (t < min) continue;
-      const text = step >= 24 * hour ? { weekday: "short" } : { hour: "numeric" };
-      out += `<span style="left:${tlShare(t, { min, max })}%">${rcEsc(new Intl.DateTimeFormat(this._lang(), text).format(new Date(t)))}</span>`;
+    for (; d.getTime() <= max; d.setHours(d.getHours() + step)) {
+      if (d.getTime() >= min) out += `<span style="left:${tlShare(d.getTime(), { min, max })}%">${rcEsc(tlFormat(Intl.DateTimeFormat, this._lang(), text).format(d))}</span>`;
     }
     return out;
   }
@@ -558,10 +672,9 @@ class TimelineCard extends RcCard {
     const rooms = this._viewNow() === "rooms";
     const line = rooms ? this._rooms(m, story) : this._track(m, story);
     if (this._events) return `${this._views()}${line}${this._filters(m)}${this._list(m)}${this._controls(m, at)}`;
-    const max = Math.max(1, Math.round(Number(this._config.max_episodes) || 4));
-    const shown = seen.slice(0, rooms || at != null ? 1 : max).map((e, i) => this._episode(e, i === 0)).join("");
-    const before = !rooms && at != null ? `${this._snapshot(m, at)}${seen[1] ? `<div class="lab">${rcEsc(this._t("just_before"))}</div>${this._episode(seen[1], false)}` : ""}` : "";
-    return `${this._views()}${line}${at == null ? this._still(m, at) : ""}<div class="eps">${shown}${before}</div>${this._controls(m, at)}`;
+    const shown = seen.slice(0, rooms || at != null ? 1 : this._maxEpisodes()).map((e, i) => this._episode(e, i === 0)).join("");
+    const before = !rooms && at != null ? `${this._snapshot(m, at)}${seen[1] ? `<div class="lab">${rcEsc(this._t("just_before"))}</div>${this._episode(seen[1], false)}${seen[2] ? `<div class="spare">${this._episode(seen[2], false)}</div>` : ""}` : ""}` : "";
+    return `${this._views()}${line}${at == null || rooms ? this._still(m, at) : ""}<div class="eps">${shown}${before}</div>${this._controls(m, at)}`;
   }
 
   // The entries shown (filtered, folded, the first `max_events` unless "Show all"), grouped by part of the day.
@@ -594,8 +707,7 @@ class TimelineCard extends RcCard {
     const c = this._config;
     const dark = this._dark();
     const night = this._night();
-    const minute = Math.floor(m.now / 60000);
-    if (!this._changed([m.state, m.items, m.alerts, dark, night, minute, this._filter, this._all, this._replayAt, !!this._playing, this._view, !!this._events, this._opened])) return;
+    if (!this._changed([m.state, this._reading(m), m.alerts, dark, night, m.now, this._filter, this._all, this._replayAt, !!this._playing, this._view, !!this._events, this._opened])) return;
     const status = this._status(m);
     const story = this._story(m);
     const head = c.illustration !== false ? this._banner(m, this._sub(), status, story) : this._plainHead(m, this._sub(), status);
@@ -603,12 +715,22 @@ class TimelineCard extends RcCard {
       m.state === "ok"
         ? this._body(m, story)
         : `<div class="box none">${rcEsc(this._t(m.state === "loading" ? "loading" : m.state === "error" ? "error" : "nothing"))}</div>`;
-    this._paint(status.level, head + body, "", `${dark ? " dk" : ""}`);
-    this._fitPill();
+    // Only when the card shows something else: nothing to write, to bind or to measure otherwise.
+    if (this._paint(status.level, head + body, "", `${dark ? " dk" : ""}${story.at != null ? " hold" : ""}`)) this._fitPill();
+  }
+
+  // A number for the entries shown, a new one when they are worked out again: cheaper to compare than the entries.
+  _reading(m) {
+    if (m.items !== this._readItems) {
+      this._readItems = m.items;
+      this._readings = (this._readings || 0) + 1;
+    }
+    return this._readings;
   }
 
   _bindAfter(root) {
-    for (const b of root.querySelectorAll(".ev[data-id], .rtile[data-id], .lane[data-id], .still [data-id]") || []) rcOn(b, "click", () => rcMoreInfo(this, b.dataset.id));
+    for (const b of root.querySelectorAll(".ev[data-id], .rtile[data-id], .still [data-id]") || []) rcOn(b, "click", () => rcMoreInfo(this, b.dataset.id));
+    for (const b of root.querySelectorAll(".lane") || []) rcOn(b, "click", () => rcMoreInfo(this, b.dataset.e));
     for (const b of root.querySelectorAll(".ep") || [])
       rcOn(b, "click", () => {
         this._opened = this._opened === b.dataset.key ? null : b.dataset.key;
@@ -638,13 +760,9 @@ class TimelineCard extends RcCard {
       this._replayAt = null;
       this._render();
     });
-    rcOn(root.querySelector(".rslider"), "input", (ev) => {
-      this._replayStop();
-      // Dragged to its end: live again.
-      const t = Number(ev.target.value);
-      this._replayAt = t >= Number(ev.target.max) - 1000 ? null : t;
-      this._render();
-    });
+    rcOn(root.querySelector(".rslider"), "input", (ev) => this._goTo(Number(ev.target.value), this._items.range));
+    const scrub = root.querySelector(".scrub");
+    if (scrub) this._bindScrub(scrub);
     rcOn(root.querySelector(".more"), "click", () => {
       this._all = !this._all;
       this._render();
@@ -653,6 +771,9 @@ class TimelineCard extends RcCard {
 
   static styles = `${SCENE_STYLES}
     .banner .marks { color: #fff; }
+    .beacon { width: 120px; height: 120px; border-radius: 50%; background: radial-gradient(closest-side, rgba(229,57,53,.55), rgba(229,57,53,.25) 45%, transparent); }
+    .al { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #e53935; box-shadow: 0 0 0 2px #fff; }
+    .al ha-icon { --mdc-icon-size: 15px; }
     ha-card { --c: var(--rc-info); }
     ha-card.lvl-alert { --c: var(--rc-alert); } ha-card.lvl-open { --c: var(--rc-info); } ha-card.lvl-idle { --c: var(--rc-idle); }
     .t-ok { --t: var(--rc-ok); } .t-warm { --t: var(--rc-warn); } .t-open { --t: var(--rc-info); } .t-alert { --t: var(--rc-alert); }
@@ -700,10 +821,8 @@ class TimelineCard extends RcCard {
     .track > .cur::after { content: ""; position: absolute; left: -6px; top: 7px; width: 14px; height: 14px; box-sizing: border-box; border-radius: 50%; background: var(--k); border: 3px solid var(--ha-card-background, var(--card-background-color, #fff)); box-shadow: 0 0 0 1.5px var(--k); }
     .bub { position: absolute; top: 0; left: clamp(32px, var(--x), calc(100% - 32px)); transform: translateX(-50%); padding: 0 8px; border-radius: 10px; font-size: 11.5px; font-weight: 600;
            line-height: 20px; white-space: nowrap; color: #fff; background: var(--k); font-variant-numeric: tabular-nums; }
-    .rslider { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; appearance: none; -webkit-appearance: none; }
-    .rslider::-webkit-slider-runnable-track { height: 100%; }
-    .rslider::-webkit-slider-thumb { -webkit-appearance: none; width: 2px; height: 100%; }
-    .rslider::-moz-range-thumb { width: 2px; height: 100%; border: 0; }
+    .rslider { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
+    .scrub { position: absolute; z-index: 2; inset: 0; cursor: ew-resize; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
     .track:has(.rslider:focus-visible), .plot:has(.rslider:focus-visible) { outline: 2px solid var(--primary-color); outline-offset: 2px; border-radius: 6px; }
     .names, .hours { position: absolute; left: 0; right: 0; bottom: 0; height: 15px; }
     .names span, .hours span { position: absolute; transform: translateX(-50%); font-size: 11px; line-height: 15px; white-space: nowrap; color: var(--secondary-text-color); }
@@ -837,7 +956,13 @@ class TimelineCard extends RcCard {
     .banner .evt { all: unset; display: block; min-width: 0; color: var(--bs); font-size: 13px; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .banner .evt[data-id] { cursor: pointer; }
     .banner .evt:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; border-radius: 4px; }
-    .lvl-alert .banner .beacon { animation: rc-pulse 1.6s ease-in-out infinite; }
+    .lvl-alert .beacon { animation: rc-blink 1.6s ease-in-out infinite; }
+    @media (prefers-reduced-motion: reduce) { .lvl-alert .beacon { animation: none; } }
+    /* Going back in time the card keeps its height (_fitPill), its buttons at the bottom. */
+    ha-card { box-sizing: border-box; }
+    ha-card.hold { display: flex; flex-direction: column; }
+    ha-card.hold > * { flex: none; }
+    ha-card.hold > .ctl { margin-top: auto; padding-top: 12px; }
   `;
 }
 
@@ -884,14 +1009,13 @@ class TimelineMiniCard extends rcMini(
   `,
 ) {
   getCardSize() {
-    return this._zoomed ? super.getCardSize() : 1;
+    return this._zoomed ? super.getCardSize() : 2;
   }
 
   _drawMini(m) {
     const night = this._night();
     const dark = this._dark();
-    const minute = Math.floor(m.now / 60000);
-    if (!this._changed(["mini", m.state, m.items[0], m.items.length, m.alerts, night, dark, minute])) return;
+    if (!this._changed(["mini", m.state, this._reading(m), m.alerts, night, dark, m.now])) return;
     const e = m.items[0];
     const status = this._status(m);
     const text = e ? `${e.title} · ${e.line} · ${this._ago(e.t, m.now)}` : this._t(m.state === "ok" || m.state === "empty" ? "nothing" : m.state === "error" ? "error" : "loading");
@@ -899,10 +1023,10 @@ class TimelineMiniCard extends rcMini(
     const c = this._config;
     // `illustration: false`: the plain mini card, like the full card's plain header.
     const banner = c.illustration !== false;
-    if (banner)
-      this._fill(`lvl-${status.level} bn${dark ? " dk" : ""}`, this._banner(m, line, status, this._story(m)));
-    else
-      this._paintMini({ level: status.level, icon: "mdi:timeline-clock-outline", status: status.text, chips: line, cls: dark ? " dk" : "", bindChips: false, title: m.name });
+    const written = banner
+      ? this._fill(`lvl-${status.level} bn${dark ? " dk" : ""}`, this._banner(m, line, status, this._story(m)))
+      : this._paintMini({ level: status.level, icon: "mdi:timeline-clock-outline", status: status.text, chips: line, cls: dark ? " dk" : "", bindChips: false, title: m.name });
+    if (!written) return;
     const root = this.shadowRoot;
     if (banner && c.navigation_path) rcBindNav(root.querySelector(".head"), c.navigation_path);
     for (const el of root.querySelectorAll(".evt[data-id]")) rcOn(el, "click", () => rcMoreInfo(this, el.dataset.id));

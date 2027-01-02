@@ -45,7 +45,7 @@ A Lovelace card that shows **what happened at home today**: Home Assistant's log
 - **Your choice of entities**: only some (`entities`), or all but some (`exclude`, with patterns such as `sensor.*`)
 - **Illustrated header**: the place of the current episode (the front door, the house, the living room, a bedroom, the kitchen, a bathroom, an office, a garage), with an active alert in a red light that pulses; the dark theme brings the night
 - **Mini card**: the title with the count (or the active alerts), then the last entry and how long ago; its zoom button opens the full timeline in place
-- **Light on the dashboard**: the logbook is read once the card is on screen, then every minute
+- **Light on the dashboard**: the logbook is read once the card is on screen, then only its last minutes, every minute; the card is written again only when what it shows changes
 - Visual editor for both cards, light and dark themes, 22 languages, no external dependency
 
 ## Supported integrations
@@ -180,7 +180,7 @@ type: custom:timeline-mini-card
 
 ## How it works
 
-- **Logbook**: read through Home Assistant's WebSocket (`logbook/get_events`, or the REST API when there is no WebSocket) from local midnight, or from `hours_to_show` hours ago, to now; once the card is on screen, then every minute
+- **Logbook**: read through Home Assistant's WebSocket (`logbook/get_events`, or the REST API when there is no WebSocket) from local midnight, or from `hours_to_show` hours ago, to now; once the card is on screen, then only the last minutes, every minute
 - **Episodes**: a *return* or a *departure* is a person who comes home or leaves (or the alarm armed away), with the doors, locks, alarm, lights and media around that moment; a *cleaning* goes from the vacuum's start to its dock; the home *wakes up* with the first lights, shutters or automations between 4 and 10 in the morning; the rest is gathered by room, entries less than 15 minutes apart
 - **Places**: from the name of the entity's area in Home Assistant, else its icon, else the kind of entity
 - **Kinds**: `person` and `device_tracker` are *people*; doors, windows, garage doors, `lock` and `cover` are *openings*; smoke, CO, gas, leak, safety, problem and tamper sensors, `alarm_control_panel` and `siren` are *alerts*; the rest are *devices*

@@ -49,3 +49,34 @@ for (const [view, line] of [["episodes", ".track"], ["rooms", ".plot"]]) {
     await page.close();
   });
 }
+
+test("a finger: a tap moves the cursor, a drag sideways too, the page scrolling does not; the keyboard by the minute", { skip: !browser && "no Chromium or no build" }, async () => {
+  const page = await harness.openPage(browser, { theme: "light", width: 420, ws: mock.pageScript() });
+  await mock.mount(page, { tag: "timeline-card", ...mock.setup({ scene: "day" }), dark: false });
+  const out = await page.locator("timeline-card").evaluate(async (el) => {
+    const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const box = el.shadowRoot.querySelector(".scrub").getBoundingClientRect();
+    const send = (type, x) => el.shadowRoot.querySelector(".scrub").dispatchEvent(new PointerEvent(type, { bubbles: true, composed: true, button: type === "pointermove" ? -1 : 0, pointerType: "touch", clientX: box.left + x, clientY: box.top + 30 }));
+    const at = async () => {
+      await frames();
+      return el._replayAt;
+    };
+    send("pointerdown", 100);
+    send("pointermove", 102);
+    send("pointercancel", 102);
+    const scrolled = await at();
+    send("pointerdown", 100);
+    send("pointerup", 100);
+    const tapped = await at();
+    send("pointerdown", 100);
+    send("pointermove", 200);
+    send("pointerup", 200);
+    return { scrolled, tapped, dragged: await at() };
+  });
+  assert.equal(out.scrolled ?? null, null);
+  assert.ok(out.tapped > 0 && out.dragged > out.tapped);
+  await page.locator("timeline-card").evaluate((el) => el.shadowRoot.querySelector(".rslider").focus());
+  await page.keyboard.press("ArrowLeft");
+  assert.equal(await page.locator("timeline-card").evaluate((el) => el._replayAt), out.dragged - 60000);
+  await page.close();
+});

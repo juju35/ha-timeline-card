@@ -81,8 +81,8 @@ test("entries of one room more than 15 minutes apart are two episodes", async ()
 test("rooms: one line per room, one per person; what was on, and until when", async () => {
   const items = await itemsOf(LOG);
   const lanes = tl.tlLanes(items, "Other");
-  assert.deepEqual(json(lanes.map((l) => l.name)), ["Living room", "Other", "Chambre", "Hallway", "Sam"]);
-  assert.deepEqual(json(tl.tlSpans(lanes[0].items, NOW)), [
+  assert.deepEqual(json(lanes.map((l) => l.name)), ["Chambre", "Hallway", "Living room", "Other", "Sam"]);
+  assert.deepEqual(json(tl.tlSpans(lanes[2].items, NOW)), [
     { from: at(10, 0) * 1000, to: at(10, 41) * 1000, tone: "warm" },
     { from: at(13, 10) * 1000, to: at(13, 20) * 1000, tone: "warm" },
     { from: at(13, 25) * 1000, to: NOW, tone: "warm" },

@@ -10,6 +10,15 @@
 - The whole list, with its filter pills, opens from the button with the number of events. `max_events`, `fold` and `show_filters` apply to it.
 - `max_episodes`: how many episodes are shown (4 by default).
 
+### Performance
+- An update of Home Assistant costs next to nothing while the card shows the same: the entries are worked out again only for a new reading, and the card is written only when something it shows has changed.
+- After the first reading, only the last minutes of the logbook are asked for, no longer the whole day every minute; nothing is asked for while the page is hidden.
+
+### Fixes
+- Going back in time no longer moves the page up: the card keeps its height, and its buttons stay under the finger.
+- A reading of the logbook that fails keeps the entries already shown, instead of an error in their place.
+- The red light of an active alert pulses, as its badge does.
+
 ## 1.5.0 - 2027-01-02
 
 ### Features

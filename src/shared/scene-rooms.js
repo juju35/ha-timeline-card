@@ -7,7 +7,7 @@ import { countIds, dotSvg, pathSvg, rectSvg, scenePalette, wallFace } from "./sc
 
 // The place an area looks like, from its name (any language the cards speak, French and English first), else its icon.
 const PLACE_NAMES = [
-  [/salle (de |d.)?(bains?|eau)|bath|douche|shower|bad\b|badezimmer|ba[ñn]o|toilet|\bw\.?c\b|ванн|μπάνιο/i, "bathroom"],
+  [/salle (de |d.)?(bains?|eau)|bath|douche|shower|\bbad\b|badezimmer|ba[ñn]o|toilet|\bw\.?c\b|ванн|μπάνιο/i, "bathroom"],
   [/cuisine|kitchen|k[üu]che|cocina|cucina|keuken|cozinha|kuchnia|kuchy|kuhinja|кух|κουζίνα|køkken|k[öo]k\b|konyha|virtuve/i, "kitchen"],
   [/chambre|bedroom|schlafzimmer|dormitor|camera|slaapkamer|quarto|sypialnia|lo[žz]nice|sp[áa]l|спал|υπνοδωμάτιο|sovev|sovrum|hálószoba|guļam|nursery|kids?\b|enfant|kinder/i, "bedroom"],
   [/bureau|office|study|b[üu]ro|despacho|ufficio|escrit[óo]rio|biuro|kantoor|kontor|pracov|кабинет|γραφείο/i, "office"],
@@ -18,10 +18,10 @@ const PLACE_NAMES = [
 ];
 const PLACE_ICONS = [
   [/shower|bath|toilet/, "bathroom"],
-  [/silverware|stove|fridge|chef|pot|kitchen|countertop/, "kitchen"],
+  [/silverware|stove|fridge|chef|pot-steam|kitchen|countertop/, "kitchen"],
   [/bed|cradle|teddy/, "bedroom"],
   [/desk|laptop|monitor|briefcase/, "office"],
-  [/garage|car|hammer|toolbox/, "garage"],
+  [/garage|car\b(?!-)|car-(back|side|electric|sports)|hammer|toolbox/, "garage"],
   [/door|coat/, "door"],
   [/tree|flower|grass|sprout|pool|grill/, "outside"],
   [/sofa|television/, "living"],

@@ -31,7 +31,7 @@ export const fakeNode = () => ({
   },
 });
 
-// `now` (ms): the clock the cards see (Date.now() and new Date() without arguments).
+// `now` (ms, or a function that gives it): the clock the cards see (Date.now() and new Date() without arguments).
 export const load = ({ now } = {}) => {
   const registry = new Map();
   class HTMLElement {
@@ -95,12 +95,13 @@ export const load = ({ now } = {}) => {
   sandbox.intervals = intervals;
   if (now != null) {
     const Real = Date;
+    const clock = () => (typeof now === "function" ? now() : now);
     sandbox.Date = class extends Real {
       constructor(...args) {
-        super(...(args.length ? args : [now]));
+        super(...(args.length ? args : [clock()]));
       }
       static now() {
-        return now;
+        return clock();
       }
     };
   }

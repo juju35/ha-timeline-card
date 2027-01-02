@@ -180,7 +180,7 @@ test("an active alert turns the pill red and puts the alert forward in the heade
   assert.match(html, /<ha-card class="lvl-alert">/);
   assert.match(html, /<span class="bpt">1 alert<\/span>/);
   assert.match(html, /class="beacon"/);
-  assert.match(html, /<div class="marks"><ha-icon icon="mdi:water-alert"/, "its icon on the picture");
+  assert.match(html, /<span class="al"[^>]*><ha-icon icon="mdi:water-alert"/, "its icon on the picture");
   assert.match(html, /<button class="ep t-alert now" data-key="alert-\d+-binary_sensor.kitchen_leak"/, "the first episode");
 });
 
@@ -224,10 +224,68 @@ test("the logbook is read again after a minute, not on every update", async () =
   card.hass = hass;
   await settle();
   assert.equal(hass.calls.length, 1);
-  card._log.at -= 61000;
+  card._log.tried -= 61000;
   card.hass = hass;
   await settle();
   assert.equal(hass.calls.length, 2);
+  assert.equal(Date.parse(hass.calls[1].start_time), NOW - 120000, "only the last two minutes");
+  assert.equal(card._items.items.length, LOG.length, "with what was already read");
+});
+
+test("a reading that fails keeps the entries; the next one reads from the last good one", async () => {
+  let fail = false;
+  const hass = makeHass();
+  const answer = hass.callWS;
+  hass.callWS = async (msg) => {
+    const list = await answer(msg);
+    if (fail) throw new Error("no logbook");
+    return list.filter((e) => e.when * 1000 >= Date.parse(msg.start_time));
+  };
+  const card = await make("timeline-card", {}, hass);
+  const again = async () => {
+    card._log.tried -= 61000;
+    card.hass = hass;
+    await settle();
+    return [card._items.state, card._items.items.length];
+  };
+  fail = true;
+  assert.deepEqual(await again(), ["ok", LOG.length]);
+  fail = false;
+  assert.deepEqual(await again(), ["ok", LOG.length]);
+  assert.equal(Date.parse(hass.calls[2].start_time), NOW - 120000);
+});
+
+test("nothing is worked out nor written again while nothing changes, the clock moving on", async () => {
+  let clock = NOW;
+  const live = load({ now: () => clock });
+  for (const config of [{}, { view: "rooms" }, { hours_to_show: 24 }]) {
+    clock = NOW;
+    const hass = makeHass();
+    const card = new live.cards["timeline-card"]();
+    card.attachShadow();
+    let written = 0;
+    const html = { value: "" };
+    Object.defineProperty(card.shadowRoot, "innerHTML", {
+      get: () => html.value,
+      set: (v) => {
+        written++;
+        html.value = v;
+      },
+    });
+    card.shadowRoot.querySelector = (s) => (s === "ha-card" ? null : fakeNode());
+    card.setConfig({ type: "custom:timeline-card", ...config });
+    card.hass = hass;
+    await settle();
+    await settle();
+    const { items } = card._items;
+    written = 0;
+    for (let i = 0; i < 100; i++) {
+      clock += 160;
+      card.hass = { ...hass, states: { ...hass.states } };
+    }
+    assert.equal(written, 0, JSON.stringify(config));
+    assert.equal(card._items.items, items, "the same entries");
+  }
 });
 
 test("the rows open their entity's details; the filters and Show all redraw", async () => {
