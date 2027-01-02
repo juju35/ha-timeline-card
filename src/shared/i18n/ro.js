@@ -58,5 +58,12 @@ export default {
     ed_theme_day: "Zi",
     ed_theme_night: "Noapte",
     ed_title_helper: "Gol: Azi acasă",
+    replay_label: "Reluare",
+    replay_live: "Live",
+    replay_play: "Redă",
+    replay_pause: "Pauză",
+    replay_other: "Altele",
+    ed_show_replay: "Glisor de timp",
+    ed_show_replay_helper: "Parcurgeți evenimentele înregistrate pentru starea anterioară a camerelor",
   },
 };

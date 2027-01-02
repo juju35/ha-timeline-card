@@ -56,5 +56,12 @@ export default {
     ed_theme_day: "Dag",
     ed_theme_night: "Nacht",
     ed_title_helper: "Leeg: Vandaag thuis",
+    replay_label: "Herhaling",
+    replay_live: "Live",
+    replay_play: "Afspelen",
+    replay_pause: "Pauze",
+    replay_other: "Overig",
+    ed_show_replay: "Tijdschuifregelaar",
+    ed_show_replay_helper: "Blader door geregistreerde gebeurtenissen om eerdere kamerstatussen te zien",
   },
 };

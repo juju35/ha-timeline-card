@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0 - 2027-01-02
+
+### Features
+- **Home Replay**: move a time slider (or press Play) through the recorded events already loaded from the logbook to reconstruct each device's state at that moment, grouped by Home Assistant room. Return to Live at any time. Controlled by `show_replay` (on by default on the full card, available in YAML and the visual editor).
+
 ## 1.4.1 - 2027-01-02
 
 ### Fixes

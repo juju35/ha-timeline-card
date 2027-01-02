@@ -56,5 +56,12 @@ export default {
     ed_theme_day: "Día",
     ed_theme_night: "Noche",
     ed_title_helper: "Vacío: Hoy en casa",
+    replay_label: "Repetición",
+    replay_live: "En directo",
+    replay_play: "Reproducir",
+    replay_pause: "Pausa",
+    replay_other: "Otro",
+    ed_show_replay: "Control de tiempo",
+    ed_show_replay_helper: "Recorre los eventos registrados para ver el estado de las estancias",
   },
 };

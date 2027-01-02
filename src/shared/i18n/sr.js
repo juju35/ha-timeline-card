@@ -58,5 +58,12 @@ export default {
     ed_theme_day: "Дан",
     ed_theme_night: "Ноћ",
     ed_title_helper: "Празно: Данас код куће",
+    replay_label: "Понављање",
+    replay_live: "Уживо",
+    replay_play: "Пусти",
+    replay_pause: "Пауза",
+    replay_other: "Остало",
+    ed_show_replay: "Клизач времена",
+    ed_show_replay_helper: "Прегледајте догађаје за прошло стање просторија",
   },
 };

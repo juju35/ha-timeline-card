@@ -58,5 +58,12 @@ export default {
     ed_theme_day: "Dzień",
     ed_theme_night: "Noc",
     ed_title_helper: "Puste: Dziś w domu",
+    replay_label: "Odtwarzanie",
+    replay_live: "Na żywo",
+    replay_play: "Odtwórz",
+    replay_pause: "Pauza",
+    replay_other: "Inne",
+    ed_show_replay: "Suwak czasu",
+    ed_show_replay_helper: "Przeglądaj zapisane zdarzenia, aby sprawdzić wcześniejszy stan pomieszczeń",
   },
 };

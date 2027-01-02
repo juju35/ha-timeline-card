@@ -335,3 +335,53 @@ test("the header's entries: the latest at the right, an older alert kept clear o
   }
   assert.deepEqual(json(tl.headEntries([], null, 446)), []);
 });
+
+test("home replay reconstructs room and device states at a chosen moment without extra queries", async () => {
+  const hass = makeHass({
+    areas: { living: { name: "Living room" }, hall: { name: "Hallway" } },
+    entities: {
+      "light.living_room": { area_id: "living" },
+      "binary_sensor.front_door": { device_id: "dev_door" },
+    },
+    devices: { dev_door: { area_id: "hall" } },
+  });
+  const card = await make("timeline-card", {}, hass);
+  const callsBefore = hass.calls.length;
+  // Live mode renders the replay bar with slider and Play button.
+  const liveHtml = card.shadowRoot.innerHTML;
+  assert.match(liveHtml, /class="rslider"/);
+  assert.match(liveHtml, /data-k="replay-play"/);
+  assert.doesNotMatch(liveHtml, /class="rrooms"/);
+
+  // Move to 13:22: living room light was turned off at 13:20, front door closed at 8:12:40, bedroom window not opened yet.
+  const target = at(13, 22) * 1000;
+  const snap = tl.tlReplay(card._items.items, target, hass, "Other");
+  assert.deepEqual(
+    json(snap.groups.map((g) => [g.room, g.items.map((i) => [i.id, i.rawState])])),
+    [
+      ["Hallway", [["binary_sensor.front_door", "off"]]],
+      ["Living room", [["light.living_room", "off"]]],
+      ["Other", [["alarm_control_panel.home", "armed_away"], ["vacuum.robot", "docked"]]],
+    ],
+  );
+  card._replayAt = target;
+  const replayHtml = redraw(card);
+  assert.match(replayHtml, /class="rrooms"/);
+  assert.match(replayHtml, /Living room/);
+  assert.match(replayHtml, /Hallway/);
+  assert.match(replayHtml, /data-k="replay-live"/);
+  assert.doesNotMatch(replayHtml, /data-id="media_player\.tv"/, "events after 13:22 are hidden");
+  assert.equal(hass.calls.length, callsBefore, "no extra logbook query");
+
+  // Play/Pause toggles timer cleanly and disconnectedCallback stops it.
+  card._replayToggle(card._items);
+  assert.equal(card._playing, true);
+  assert.ok(tl.window.intervals.size >= 1);
+  card.disconnectedCallback();
+  assert.equal(card._playing, false);
+  assert.equal(card._replayAt, null);
+
+  // show_replay: false hides the replay slider completely.
+  const hidden = await make("timeline-card", { show_replay: false }, makeHass());
+  assert.doesNotMatch(hidden.shadowRoot.innerHTML, /class="replay"/);
+});

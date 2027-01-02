@@ -56,5 +56,12 @@ export default {
     ed_theme_day: "Day",
     ed_theme_night: "Night",
     ed_title_helper: "Empty: Today at home",
+    replay_label: "Replay",
+    replay_live: "Live",
+    replay_play: "Play",
+    replay_pause: "Pause",
+    replay_other: "Other",
+    ed_show_replay: "Time replay slider",
+    ed_show_replay_helper: "Move through recorded events to inspect past room states",
   },
 };

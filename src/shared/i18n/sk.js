@@ -58,5 +58,12 @@ export default {
     ed_theme_day: "Deň",
     ed_theme_night: "Noc",
     ed_title_helper: "Prázdne: Dnes doma",
+    replay_label: "Prehrávanie",
+    replay_live: "Naživo",
+    replay_play: "Prehrať",
+    replay_pause: "Pozastaviť",
+    replay_other: "Ostatné",
+    ed_show_replay: "Časový posuvník",
+    ed_show_replay_helper: "Prechádzajte zaznamenané udalosti a zobrazte minulý stav miestností",
   },
 };
