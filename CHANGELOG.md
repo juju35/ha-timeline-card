@@ -1,9 +1,14 @@
 # Changelog
 
-## 1.3.3 - 2027-01-01
+## 1.4.1 - 2027-01-02
 
 ### Fixes
-- With `hours_to_show`, the card no longer stays on "Loading…": the logbook it reads is shown, and read again every minute.
+- With `hours_to_show`, the card no longer stays on "Loading…" while asking Home Assistant for the logbook without a pause: the logbook it reads is shown, and read again every minute.
+
+## 1.4.0 - 2027-01-01
+
+### Features
+- **`animations: false`**: stops everything that moves in one card, its animations and its transitions, and keeps its states and its buttons. In YAML and in the visual editor, for the full card and the mini card. Nothing changes without it, and the reduced motion setting of the system still stops them everywhere.
 
 ### Performance
 - The JavaScript files of the release are minified: they are about a quarter smaller, so dashboards download and read them faster. Nothing else changes.

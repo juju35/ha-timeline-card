@@ -49,6 +49,7 @@ export default {
     ed_fold_helper: "Eén regel als een entiteit meerdere keren achter elkaar verandert",
     ed_show_filters: "Filterknoppen",
     ed_show_subtitle: "Ondertitel tonen",
+    ed_animations: "Animaties",
     ed_illustration: "Geïllustreerde koptekst",
     ed_illustration_theme: "Thema van de koptekst",
     ed_theme_auto: "Automatisch (volgt het thema)",

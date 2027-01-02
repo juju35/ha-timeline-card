@@ -126,6 +126,7 @@ type: custom:timeline-mini-card
 | `fold` | boolean | `true` | Both: one row when an entity changes several times in a row |
 | `show_filters` | boolean | `true` | Both: the filter pills |
 | `illustration` | boolean | `true` | Both: the illustrated header (`false`: the classic header) |
+| `animations` | boolean | `true` | Both: the animations and the transitions: `false` stops everything that moves in this card, as the reduced motion setting of the system does for all of them |
 | `illustration_theme` | string | `auto` | Both: `auto` (follows the Home Assistant theme: night with a dark theme, day with a light theme), `day` or `night` |
 | `zoom` | boolean | `true` | Mini card: the zoom button |
 | `language` | string | Home Assistant's | Advanced: one of the [languages](#translations) |

@@ -49,6 +49,7 @@ export default {
     ed_fold_helper: "Един ред, когато обект се променя няколко пъти подред",
     ed_show_filters: "Филтри",
     ed_show_subtitle: "Показване на подзаглавие",
+    ed_animations: "Анимации",
     ed_illustration: "Илюстрирано заглавие",
     ed_illustration_theme: "Тема на заглавието",
     ed_theme_auto: "Автоматично (следва темата)",

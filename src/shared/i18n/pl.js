@@ -51,6 +51,7 @@ export default {
     ed_fold_helper: "Jeden wiersz, gdy encja zmienia się kilka razy z rzędu",
     ed_show_filters: "Filtry",
     ed_show_subtitle: "Pokaż podtytuł",
+    ed_animations: "Animacje",
     ed_illustration: "Ilustrowany nagłówek",
     ed_illustration_theme: "Motyw nagłówka",
     ed_theme_auto: "Automatycznie (zgodnie z motywem)",

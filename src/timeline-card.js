@@ -52,7 +52,7 @@ const tlPlacePill = (head, row, ground) => {
 class TimelineCard extends RcCard {
   static tag = "timeline-card";
   static i18n = TL_I18N;
-  static defaults = { illustration: true, illustration_theme: "auto", show_subtitle: true, show_filters: true, fold: true, max_events: 12 };
+  static defaults = { illustration: true, animations: true, illustration_theme: "auto", show_subtitle: true, show_filters: true, fold: true, max_events: 12 };
 
   static getStubConfig() {
     return {};
@@ -501,7 +501,7 @@ const TL_HELPERS = ["title", "entities", "exclude", "hours_to_show", "max_events
 const TimelineCardEditor = rcEditor({
   card: TimelineCard,
   helpers: TL_HELPERS,
-  schema: tlSchema(["show_title", "show_subtitle", "show_filters", "fold", "illustration"]),
+  schema: tlSchema(["show_title", "show_subtitle", "show_filters", "fold", "illustration", "animations"]),
 });
 
 rcRegister(TimelineCard, TimelineCardEditor, "Timeline Card", "What happened at home today: the logbook grouped by part of the day, with filter pills and repeats folded");
@@ -550,7 +550,7 @@ class TimelineMiniCard extends rcMini(
 const TimelineMiniCardEditor = rcEditor({
   card: TimelineMiniCard,
   helpers: TL_HELPERS,
-  schema: tlSchema(["show_title", "show_subtitle", "show_filters", "fold", "illustration", "zoom"]),
+  schema: tlSchema(["show_title", "show_subtitle", "show_filters", "fold", "illustration", "animations", "zoom"]),
 });
 
 rcRegister(TimelineMiniCard, TimelineMiniCardEditor, "Timeline Mini Card", "The last thing that happened at home and how many today, with a zoom to the full timeline");
