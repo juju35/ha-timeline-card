@@ -52,7 +52,7 @@ const tlPlacePill = (head, row, ground) => {
 class TimelineCard extends RcCard {
   static tag = "timeline-card";
   static i18n = TL_I18N;
-  static defaults = { illustration: true, animations: true, illustration_theme: "auto", show_subtitle: true, show_filters: true, fold: true, max_events: 12 };
+  static defaults = { illustration: true, animations: true, illustration_theme: "auto", show_subtitle: true, show_filters: true, show_replay: true, fold: true, max_events: 12 };
 
   static getStubConfig() {
     return {};
@@ -101,7 +101,9 @@ class TimelineCard extends RcCard {
     this._resize?.disconnect();
     this._fitWidth = undefined;
     if (this._fitFrame) cancelAnimationFrame(this._fitFrame);
-    // Left (another view): back to the first events and every category.
+    // Left (another view): back to the first events, every category and live mode.
+    this._replayStop();
+    this._replayAt = null;
     this._all = false;
     this._filter = "all";
   }
@@ -173,16 +175,19 @@ class TimelineCard extends RcCard {
         icon: tlIcon(e.id, so, e.state),
         title: e.name || so?.attributes?.friendly_name || e.id,
         line: formatted,
+        rawState: e.state,
         part: tlPart(e.t),
       });
     }
     items.sort((a, b) => b.t - a.t);
+    const replayTimes = [...new Set(items.filter((i) => i.id && i.rawState).map((i) => i.t))].sort((a, b) => a - b);
+    const range = replayTimes.length > 1 ? { min: replayTimes[0], max: replayTimes.at(-1), times: replayTimes } : null;
     const counts = Object.fromEntries(TL_CATS.map((k) => [k, items.filter((i) => i.cat === k).length]));
     // The alerts still active: an alert entity whose current state is an alert.
     const active = items.filter((i) => i.cat === "alerts" && tlTone("alerts", h.states?.[i.id]?.state) === "alert");
     const alerts = new Set(active.map((i) => i.id)).size;
     const open = items.some((i) => i.cat === "openings" && tlTone("openings", h.states?.[i.id]?.state) === "open");
-    return { ...base, state: items.length ? "ok" : "empty", items, counts, alerts, alertId: active[0]?.id, open };
+    return { ...base, state: items.length ? "ok" : "empty", items, counts, alerts, alertId: active[0]?.id, open, range };
   }
 
   _night() {
@@ -313,10 +318,85 @@ class TimelineCard extends RcCard {
     </button>`;
   }
 
+  _replayStop() {
+    clearInterval(this._replayTimer);
+    this._replayTimer = undefined;
+    this._playing = false;
+  }
+
+  _replayToggle(m) {
+    if (this._playing) {
+      this._replayStop();
+      this._render();
+      return;
+    }
+    const times = m?.range?.times;
+    if (!times?.length) return;
+    if (this._replayAt == null || this._replayAt >= times.at(-1)) this._replayAt = times[0];
+    this._playing = true;
+    this._replayTimer = setInterval(() => {
+      const cur = this._items?.range?.times;
+      if (!cur?.length) {
+        this._replayStop();
+        this._render();
+        return;
+      }
+      const next = cur.find((t) => t > this._replayAt);
+      if (next == null) {
+        this._replayStop();
+        this._render();
+        return;
+      }
+      this._replayAt = next;
+      this._render();
+    }, 900);
+    this._render();
+  }
+
+  _replayBar(m) {
+    if (this._config.show_replay === false || !m.range) return "";
+    const active = this._replayAt != null;
+    const cur = active ? Math.min(Math.max(this._replayAt, m.range.min), m.range.max) : m.range.max;
+    const when = active ? this._time(cur) : this._t("replay_live");
+    const playLabel = this._t(this._playing ? "replay_pause" : "replay_play");
+    const liveBtn = active ? `<button class="rb" data-k="replay-live">${rcEsc(this._t("replay_live"))}</button>` : "";
+    return `<div class="replay${active ? " on" : ""}">
+      <div class="rhead">
+        <span class="rtitle">${rcEsc(this._t("replay_label"))}</span>
+        <span class="rwhen">${rcEsc(when)}</span>
+        <button class="rb${this._playing ? " on" : ""}" data-k="replay-play" aria-pressed="${!!this._playing}">${rcEsc(playLabel)}</button>
+        ${liveBtn}
+      </div>
+      <input class="rslider" data-k="replay-slider" type="range" min="${m.range.min}" max="${m.range.max}" step="1000" value="${cur}" aria-label="${rcEsc(this._t("replay_label"))}">
+    </div>`;
+  }
+
+  _replayView(m) {
+    if (this._config.show_replay === false || this._replayAt == null || !m.range) return "";
+    const snap = tlReplay(m.items, this._replayAt, this._hass, this._t("replay_other"));
+    if (!snap.groups.length) return "";
+    return `<div class="rrooms">${snap.groups
+      .map(
+        (g) => `<div class="rroom">
+          <div class="gh">${rcEsc(g.room)}</div>
+          <div class="rgrid">${g.items
+            .map(
+              (it) => `<button class="rtile t-${it.tone}" data-id="${rcEsc(it.id)}">
+                <span class="ei"><ha-icon icon="${rcEsc(it.icon)}"></ha-icon></span>
+                <span class="rx"><span class="en">${rcEsc(it.title)}</span><span class="es">${rcEsc(it.line)}</span></span>
+              </button>`,
+            )
+            .join("")}</div>
+        </div>`,
+      )
+      .join("")}</div>`;
+  }
+
   // The entries shown (filtered, folded, the first `max_events` unless "Show all"), grouped by part of the day.
   _list(m) {
     const f = this._cat(m);
-    let rows = m.items.filter((i) => f === "all" || i.cat === f);
+    const limit = this._config.show_replay !== false && this._replayAt != null ? this._replayAt : null;
+    let rows = m.items.filter((i) => (f === "all" || i.cat === f) && (limit == null || i.t <= limit));
     if (this._config.fold !== false) rows = tlFold(rows);
     const max = Math.max(1, Math.round(Number(this._config.max_events) || 12));
     const cut = !this._all && rows.length > max;
@@ -343,25 +423,36 @@ class TimelineCard extends RcCard {
     const dark = this._dark();
     const night = this._night();
     const minute = Math.floor(m.now / 60000);
-    if (!this._changed([m.state, m.items, m.alerts, m.open, dark, night, minute, this._filter, this._all])) return;
+    if (!this._changed([m.state, m.items, m.alerts, m.open, dark, night, minute, this._filter, this._all, this._replayAt, !!this._playing])) return;
     const status = this._status(m);
     const head = c.illustration !== false ? this._banner(m, this._sub(), status) : this._plainHead(m, this._sub(), status);
     const body =
       m.state === "ok"
-        ? `${this._filters(m)}${this._list(m)}`
+        ? `${this._filters(m)}${this._replayBar(m)}${this._replayView(m)}${this._list(m)}`
         : `<div class="box none">${rcEsc(this._t(m.state === "loading" ? "loading" : m.state === "error" ? "error" : "nothing"))}</div>`;
     this._paint(status.level, head + body, "", `${dark ? " dk" : ""}`);
     this._fitPill();
   }
 
   _bindAfter(root) {
-    for (const b of root.querySelectorAll(".ev[data-id]") || []) rcOn(b, "click", () => rcMoreInfo(this, b.dataset.id));
+    for (const b of root.querySelectorAll(".ev[data-id], .rtile[data-id]") || []) rcOn(b, "click", () => rcMoreInfo(this, b.dataset.id));
     for (const b of root.querySelectorAll(".fp") || [])
       rcOn(b, "click", () => {
         this._filter = b.dataset.f;
         this._all = false;
         this._render();
       });
+    rcOn(root.querySelector('[data-k="replay-play"]'), "click", () => this._replayToggle(this._items));
+    rcOn(root.querySelector('[data-k="replay-live"]'), "click", () => {
+      this._replayStop();
+      this._replayAt = null;
+      this._render();
+    });
+    rcOn(root.querySelector(".rslider"), "input", (ev) => {
+      this._replayStop();
+      this._replayAt = Number(ev.target.value);
+      this._render();
+    });
     rcOn(root.querySelector(".more"), "click", () => {
       this._all = !this._all;
       this._render();
@@ -393,7 +484,24 @@ class TimelineCard extends RcCard {
     .fp.fa.on { color: color-mix(in srgb, var(--rc-alert) 40%, var(--primary-text-color, #212121)); border-color: color-mix(in srgb, var(--rc-alert) 60%, transparent); }
     .fp.fa:hover { background: color-mix(in srgb, var(--rc-alert) 8%, transparent); border-color: color-mix(in srgb, var(--rc-alert) 40%, transparent); }
     .fp.on .fn { color: inherit; }
-    .fp:focus-visible, .ev:focus-visible, .more:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+    .fp:focus-visible, .ev:focus-visible, .more:focus-visible, .rb:focus-visible, .rtile:focus-visible, .rslider:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+    .replay { margin-top: 10px; padding: 8px 10px; border-radius: 10px; background: var(--secondary-background-color, rgba(127,127,127,.08)); display: flex; flex-direction: column; gap: 6px; }
+    .rhead { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .rtitle { font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--secondary-text-color); }
+    .rwhen { font-size: 12.5px; font-weight: 600; color: var(--primary-text-color); font-variant-numeric: tabular-nums; margin-right: auto; }
+    .replay.on .rwhen { color: color-mix(in srgb, var(--rc-info) 60%, var(--primary-text-color, #212121)); }
+    .rb { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; min-height: 28px;
+          padding: 0 12px; border-radius: 18px; font-size: 13px; font-weight: 500; color: var(--primary-text-color); background: transparent;
+          border: 1px solid color-mix(in srgb, var(--primary-text-color, #212121) 18%, transparent); }
+    .rb:hover { background: color-mix(in srgb, var(--rc-info) 8%, transparent); border-color: color-mix(in srgb, var(--rc-info) 40%, transparent); }
+    .rb.on { color: color-mix(in srgb, var(--rc-info) 40%, var(--primary-text-color, #212121)); border-color: color-mix(in srgb, var(--rc-info) 60%, transparent); }
+    .rslider { width: 100%; margin: 0; accent-color: var(--rc-info); cursor: pointer; }
+    .rrooms { margin-top: 6px; }
+    .rgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+    .rtile { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px;
+             background: var(--secondary-background-color, rgba(127,127,127,.08)); min-width: 0; }
+    .rtile:hover { background: color-mix(in srgb, var(--t) 10%, var(--secondary-background-color, rgba(127,127,127,.08))); }
+    .rx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
     .fn { font-size: 11px; color: var(--secondary-text-color); }
     .list { margin-top: 6px; }
     .gh { font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--secondary-text-color); margin: 12px 0 4px; }
@@ -496,12 +604,12 @@ const tlSchema = (booleans) => (lang) => [
   ...rcAdvanced(TL_I18N, lang, "language"),
 ];
 
-const TL_HELPERS = ["title", "entities", "exclude", "hours_to_show", "max_events", "fold", "zoom", "language"];
+const TL_HELPERS = ["title", "entities", "exclude", "hours_to_show", "max_events", "fold", "show_replay", "zoom", "language"];
 
 const TimelineCardEditor = rcEditor({
   card: TimelineCard,
   helpers: TL_HELPERS,
-  schema: tlSchema(["show_title", "show_subtitle", "show_filters", "fold", "illustration", "animations"]),
+  schema: tlSchema(["show_title", "show_subtitle", "show_filters", "show_replay", "fold", "illustration", "animations"]),
 });
 
 rcRegister(TimelineCard, TimelineCardEditor, "Timeline Card", "What happened at home today: the logbook grouped by part of the day, with filter pills and repeats folded");

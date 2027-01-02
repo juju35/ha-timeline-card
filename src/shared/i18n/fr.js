@@ -56,5 +56,12 @@ export default {
     ed_theme_day: "Jour",
     ed_theme_night: "Nuit",
     ed_title_helper: "Vide : Aujourd'hui à la maison",
+    replay_label: "Relecture",
+    replay_live: "En direct",
+    replay_play: "Lire",
+    replay_pause: "Pause",
+    replay_other: "Autre",
+    ed_show_replay: "Curseur de relecture",
+    ed_show_replay_helper: "Parcourir les événements enregistrés pour voir l'état des pièces",
   },
 };

@@ -58,5 +58,12 @@ export default {
     ed_theme_day: "Diena",
     ed_theme_night: "Nakts",
     ed_title_helper: "Tukšs: Šodien mājās",
+    replay_label: "Atkārtojums",
+    replay_live: "Tiešraide",
+    replay_play: "Atskaņot",
+    replay_pause: "Pauze",
+    replay_other: "Cits",
+    ed_show_replay: "Laika slīdnis",
+    ed_show_replay_helper: "Pārlūkojiet notikumus, lai redzētu iepriekšējo telpu stāvokli",
   },
 };

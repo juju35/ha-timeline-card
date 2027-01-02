@@ -56,5 +56,12 @@ export default {
     ed_theme_day: "Nappal",
     ed_theme_night: "Éjszaka",
     ed_title_helper: "Üres: Ma otthon",
+    replay_label: "Visszajátszás",
+    replay_live: "Élő",
+    replay_play: "Lejátszás",
+    replay_pause: "Szünet",
+    replay_other: "Egyéb",
+    ed_show_replay: "Időcsúszka",
+    ed_show_replay_helper: "Járja be a rögzített eseményeket a szobák korábbi állapotához",
   },
 };

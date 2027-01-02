@@ -56,5 +56,12 @@ export default {
     ed_theme_day: "Ден",
     ed_theme_night: "Нощ",
     ed_title_helper: "Празно: Днес у дома",
+    replay_label: "Повторение",
+    replay_live: "На живо",
+    replay_play: "Пусни",
+    replay_pause: "Пауза",
+    replay_other: "Други",
+    ed_show_replay: "Плъзгач за време",
+    ed_show_replay_helper: "Прегледайте записаните събития за предишно състояние на стаите",
   },
 };

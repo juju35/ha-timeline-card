@@ -9,6 +9,8 @@ const run = (prefix, tag, shots) => shoot({ prefix, tag, shots, setup, mount, ws
 await run("tl", "timeline-card", [
   ...pair("day", { scene: "day" }),
   ...pair("filter", { scene: "day", open: '.fp[data-f="openings"]' }),
+  // Home Replay (tl-replay / tl-replay-dark)
+  ...pair("replay", { scene: "day", replayAt: new Date(2026, 10, 27, 13, 22).getTime() }),
   ...pair("more", { scene: "day", config: { max_events: 5 } }),
   ...pair("empty", { scene: "empty" }),
   ...pair("narrow", { scene: "day", width: 300, config: { max_events: 5 } }),

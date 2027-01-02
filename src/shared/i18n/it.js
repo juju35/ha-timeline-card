@@ -56,5 +56,12 @@ export default {
     ed_theme_day: "Giorno",
     ed_theme_night: "Notte",
     ed_title_helper: "Vuoto: Oggi a casa",
+    replay_label: "Riproduzione",
+    replay_live: "Dal vivo",
+    replay_play: "Riproduci",
+    replay_pause: "Pausa",
+    replay_other: "Altro",
+    ed_show_replay: "Cursore temporale",
+    ed_show_replay_helper: "Scorri gli eventi registrati per vedere lo stato passato delle stanze",
   },
 };

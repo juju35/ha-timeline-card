@@ -58,5 +58,12 @@ export default {
     ed_theme_day: "День",
     ed_theme_night: "Ночь",
     ed_title_helper: "Пусто: Сегодня дома",
+    replay_label: "Повтор",
+    replay_live: "Сейчас",
+    replay_play: "Пуск",
+    replay_pause: "Пауза",
+    replay_other: "Другое",
+    ed_show_replay: "Ползунок времени",
+    ed_show_replay_helper: "Просматривайте события, чтобы увидеть прошлое состояние комнат",
   },
 };

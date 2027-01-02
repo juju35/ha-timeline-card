@@ -56,5 +56,12 @@ export default {
     ed_theme_day: "Tag",
     ed_theme_night: "Nacht",
     ed_title_helper: "Leer: Heute zu Hause",
+    replay_label: "Wiedergabe",
+    replay_live: "Live",
+    replay_play: "Abspielen",
+    replay_pause: "Pause",
+    replay_other: "Sonstige",
+    ed_show_replay: "Zeitregler für Wiedergabe",
+    ed_show_replay_helper: "Aufgezeichnete Ereignisse durchgehen, um frühere Raumzustände zu sehen",
   },
 };

@@ -107,3 +107,30 @@ export const tlFold = (items) => {
   }
   return out;
 };
+
+// Reconstructs the latest recorded state of each entity at or before `atMs`, grouped by Home Assistant area.
+export const tlReplay = (items, atMs, hass, otherRoom = "Other") => {
+  const latest = new Map();
+  for (const it of items) {
+    if (!it.id || !it.rawState || it.t > atMs) continue;
+    const prev = latest.get(it.id);
+    if (!prev || it.t > prev.t) latest.set(it.id, it);
+  }
+  const byRoom = new Map();
+  for (const it of latest.values()) {
+    const ent = hass?.entities?.[it.id];
+    const dev = ent?.device_id ? hass?.devices?.[ent.device_id] : null;
+    const areaId = ent?.area_id || dev?.area_id || "";
+    const room = (areaId && hass?.areas?.[areaId]?.name) || otherRoom;
+    let list = byRoom.get(room);
+    if (!list) {
+      list = [];
+      byRoom.set(room, list);
+    }
+    list.push(it);
+  }
+  const groups = [...byRoom.entries()]
+    .sort(([a], [b]) => (a === otherRoom ? 1 : b === otherRoom ? -1 : a.localeCompare(b)))
+    .map(([room, list]) => ({ room, items: list.sort((a, b) => a.title.localeCompare(b.title)) }));
+  return { groups, count: latest.size };
+};

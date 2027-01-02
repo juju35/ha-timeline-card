@@ -58,5 +58,12 @@ export default {
     ed_theme_day: "День",
     ed_theme_night: "Ніч",
     ed_title_helper: "Порожньо: Сьогодні вдома",
+    replay_label: "Повтор",
+    replay_live: "Наживо",
+    replay_play: "Пуск",
+    replay_pause: "Пауза",
+    replay_other: "Інше",
+    ed_show_replay: "Повзунок часу",
+    ed_show_replay_helper: "Переглядайте події, щоб побачити минулий стан кімнат",
   },
 };

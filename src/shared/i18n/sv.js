@@ -56,5 +56,12 @@ export default {
     ed_theme_day: "Dag",
     ed_theme_night: "Natt",
     ed_title_helper: "Tom: I dag hemma",
+    replay_label: "Uppspelning",
+    replay_live: "Live",
+    replay_play: "Spela",
+    replay_pause: "Pausa",
+    replay_other: "Övrigt",
+    ed_show_replay: "Tidsreglage",
+    ed_show_replay_helper: "Bläddra bland händelser för att se tidigare rumstillstånd",
   },
 };

@@ -56,5 +56,12 @@ export default {
     ed_theme_day: "Dag",
     ed_theme_night: "Nat",
     ed_title_helper: "Tom: I dag derhjemme",
+    replay_label: "Afspilning",
+    replay_live: "Live",
+    replay_play: "Afspil",
+    replay_pause: "Pause",
+    replay_other: "Andet",
+    ed_show_replay: "Tidsskyder",
+    ed_show_replay_helper: "Gennemse registrerede hændelser for at se tidligere rumtilstande",
   },
 };

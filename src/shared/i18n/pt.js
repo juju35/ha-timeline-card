@@ -56,5 +56,12 @@ export default {
     ed_theme_day: "Dia",
     ed_theme_night: "Noite",
     ed_title_helper: "Vazio: Hoje em casa",
+    replay_label: "Repetição",
+    replay_live: "Ao vivo",
+    replay_play: "Reproduzir",
+    replay_pause: "Pausa",
+    replay_other: "Outro",
+    ed_show_replay: "Controlo de tempo",
+    ed_show_replay_helper: "Percorra os eventos registados para ver o estado das divisões",
   },
 };

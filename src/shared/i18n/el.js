@@ -56,5 +56,12 @@ export default {
     ed_theme_day: "Ημέρα",
     ed_theme_night: "Νύχτα",
     ed_title_helper: "Κενό: Σήμερα στο σπίτι",
+    replay_label: "Επανάληψη",
+    replay_live: "Ζωντανά",
+    replay_play: "Αναπαραγωγή",
+    replay_pause: "Παύση",
+    replay_other: "Άλλα",
+    ed_show_replay: "Ρυθμιστικό χρόνου",
+    ed_show_replay_helper: "Περιηγηθείτε στα συμβάντα για να δείτε προηγούμενες καταστάσεις δωματίων",
   },
 };

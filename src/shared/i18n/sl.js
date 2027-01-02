@@ -60,5 +60,12 @@ export default {
     ed_theme_day: "Dan",
     ed_theme_night: "Noč",
     ed_title_helper: "Prazno: Danes doma",
+    replay_label: "Predvajanje",
+    replay_live: "V živo",
+    replay_play: "Predvajaj",
+    replay_pause: "Premor",
+    replay_other: "Drugo",
+    ed_show_replay: "Časovni drsnik",
+    ed_show_replay_helper: "Preglejte dogodke za preteklo stanje prostorov",
   },
 };
