@@ -1,12 +1,23 @@
 /**
  * timeline-card / timeline-mini-card: what happened at home today. Home Assistant's logbook over the day (or the last
- * hours), grouped by part of the day, with filter pills by kind (people, openings, devices, alerts), repeats folded and
- * each entry in the colour of its state.
+ * hours), told in episodes (a return, a departure, a cleaning, an alert, what happened in a room) or drawn room by room,
+ * with a cursor to go back in time, and the whole list of entries behind a button.
  * https://github.com/juju35/ha-timeline-card
  */
 
 // How often the logbook is read again (ms), and how often "8 minutes ago" is redrawn.
 const TL_REFRESH = 60 * 1000;
+
+// Where a moment falls on the line of time, in %.
+const tlShare = (t, { min, max }) => Math.round(Math.min(1, Math.max(0, (t - min) / (max - min))) * 1e4) / 100;
+
+// Where a span goes on it, at least `px` wide inside the line.
+const tlPlace = (from, to, range, px) => `left:min(${tlShare(from, range)}%,100% - ${px}px);width:${Math.round((tlShare(to, range) - tlShare(from, range)) * 100) / 100}%`;
+// "Living room TV" in the living room's line: "TV".
+const tlWithoutRoom = (title, room) => {
+  const rest = room && title.toLowerCase().startsWith(room.toLowerCase()) ? title.slice(room.length).trim() : "";
+  return rest ? rest[0].toUpperCase() + rest.slice(1) : title;
+};
 
 // ── Banner ───────────────────────────────────────────────────────────────────
 // The status pill's place, decided by measurement after each render and each new width (the same rule on every
@@ -48,11 +59,32 @@ const tlPlacePill = (head, row, ground) => {
   }
 };
 
+// The items of a line that would touch one of those kept (the last in the line first, they matter most) are hidden; the
+// first and the last stay inside the line.
+const tlKeepApart = (line) => {
+  const frame = line.getBoundingClientRect();
+  if (!frame.width) return;
+  const kept = [];
+  for (const n of [...line.children].reverse()) {
+    n.style.visibility = "";
+    n.style.marginLeft = "";
+    let box = n.getBoundingClientRect();
+    const off = line.classList.contains("pts") ? 0 : Math.max(0, frame.left - box.left) - Math.max(0, box.right - frame.right);
+    if (off) {
+      n.style.marginLeft = `${off}px`;
+      box = { left: box.left + off, right: box.right + off };
+    }
+    const gap = line.classList.contains("pts") ? -4 : 5;
+    if (kept.some((k) => box.left < k.right + gap && box.right > k.left - gap)) n.style.visibility = "hidden";
+    else kept.push(box);
+  }
+};
+
 // ── Card ─────────────────────────────────────────────────────────────────────
 class TimelineCard extends RcCard {
   static tag = "timeline-card";
   static i18n = TL_I18N;
-  static defaults = { illustration: true, animations: true, illustration_theme: "auto", show_subtitle: true, show_filters: true, show_replay: true, fold: true, max_events: 12 };
+  static defaults = { illustration: true, animations: true, illustration_theme: "auto", show_subtitle: true, view: "episodes", show_views: true, max_episodes: 4, show_filters: true, show_replay: true, fold: true, max_events: 12 };
 
   static getStubConfig() {
     return {};
@@ -101,11 +133,14 @@ class TimelineCard extends RcCard {
     this._resize?.disconnect();
     this._fitWidth = undefined;
     if (this._fitFrame) cancelAnimationFrame(this._fitFrame);
-    // Left (another view): back to the first events, every category and live mode.
+    // Left (another view): back to the configured view, the episodes, the first events, every category and live mode.
     this._replayStop();
     this._replayAt = null;
     this._all = false;
     this._filter = "all";
+    this._view = null;
+    this._events = false;
+    this._opened = null;
   }
 
   _visible() {
@@ -166,6 +201,7 @@ class TimelineCard extends RcCard {
       if ((c.exclude || []).some((p) => tlMatch(e.id, p))) continue;
       const so = h.states?.[e.id];
       const cat = tlCategory(e.id, so);
+      const area = tlArea(h, e.id);
       const formatted = e.message || (so && h.formatEntityState ? h.formatEntityState(so, e.state) : e.state);
       items.push({
         id: e.id,
@@ -177,17 +213,22 @@ class TimelineCard extends RcCard {
         line: formatted,
         rawState: e.state,
         part: tlPart(e.t),
+        domain: tlDomain(e.id) || e.domain,
+        deviceClass: tlClass(so),
+        room: area?.name || "",
+        roomType: placeOf(area),
       });
     }
     items.sort((a, b) => b.t - a.t);
     const replayTimes = [...new Set(items.filter((i) => i.id && i.rawState).map((i) => i.t))].sort((a, b) => a - b);
-    const range = replayTimes.length > 1 ? { min: replayTimes[0], max: replayTimes.at(-1), times: replayTimes } : null;
+    // The line of time: from the hour of the first entry (or the start of the last hours) to now.
+    const first = Number(c.hours_to_show) > 0 ? start : Math.floor((items.at(-1)?.t ?? now) / 3600000) * 3600000;
+    const range = { min: Math.min(first, now - 1), max: now, times: replayTimes };
     const counts = Object.fromEntries(TL_CATS.map((k) => [k, items.filter((i) => i.cat === k).length]));
     // The alerts still active: an alert entity whose current state is an alert.
     const active = items.filter((i) => i.cat === "alerts" && tlTone("alerts", h.states?.[i.id]?.state) === "alert");
     const alerts = new Set(active.map((i) => i.id)).size;
-    const open = items.some((i) => i.cat === "openings" && tlTone("openings", h.states?.[i.id]?.state) === "open");
-    return { ...base, state: items.length ? "ok" : "empty", items, counts, alerts, alertId: active[0]?.id, open, range };
+    return { ...base, state: items.length ? "ok" : "empty", items, counts, alerts, range };
   }
 
   _night() {
@@ -232,26 +273,35 @@ class TimelineCard extends RcCard {
     if (m.alerts) return { text: this._tn("alerts", m.alerts), level: "alert" };
     if (m.state === "loading") return { text: this._t("loading"), level: "idle" };
     if (m.state === "error") return { text: this._t("error"), level: "idle" };
+    if (this._at(m) != null) return { text: `${this._t("replay_label")} · ${this._time(this._at(m))}`, level: "open" };
     return { text: this._tn("events", m.items.length), level: m.items.length ? "open" : "idle" };
   }
 
-  // Where the marks of the picture end: before the zoom button of a mini card, near the edge without one.
-  _edge() {
-    return this.constructor.tag.endsWith("-mini-card") ? 418 : 446;
+  // The moment looked at (ms), nothing live.
+  _at(m) {
+    if (this._config.show_replay === false || this._replayAt == null || !m.range) return null;
+    return Math.min(Math.max(this._replayAt, m.range.min), m.range.max);
   }
 
-  // The illustrated header: the badge, the title, `sub` and the pill on the left, the entrance hall at the right, a 10 px
-  // parquet strip edge to edge.
-  _banner(m, sub, status) {
-    const c = this._config;
-    const nav = c.navigation_path;
+  // The episodes: all of them for the line of time, and those known at the moment looked at.
+  _story(m) {
+    const at = this._at(m);
+    const all = tlEpisodes(m.items, m.now);
+    return { at, all, seen: at == null ? all : tlEpisodes(m.items.filter((i) => i.t <= at), at) };
+  }
+
+  // The illustrated header: the badge, the title, `sub` and the pill on the left, the place of the current episode at the
+  // right, a 10 px parquet strip edge to edge.
+  _banner(m, sub, status, story) {
+    const nav = this._config.navigation_path;
     const night = this._night();
-    const d = new Date(m.now);
-    const edge = this._edge();
-    const entries = headEntries(m.items, m.alertId, edge);
+    const e = story.seen[0];
+    const spec = sceneOf(e);
     const alert = m.alerts > 0;
-    const drawn = entries.map(({ x, r, tone }) => ({ x, r, tone }));
-    const scene = bannerScene({ night, state: { drawn, alert, edge }, draw: (k) => timelineScene(k, { entries: drawn, alert, edge }), marks: timelineMarks(entries, (t) => this._time(t)) });
+    const draw = (k) => `<g transform="translate(352 80)">${placeSvg(k, spec)}</g>${alert ? `<g class="beacon">${glowSvg(398, 24, 60, "#e53935", 0.55)}</g>${dotSvg(398, 24, 13, "#ffffff")}${dotSvg(398, 24, 11, "#e53935")}` : ""}`;
+    const active = alert && (story.all.find((x) => x.kind === "alert" && x.ongoing)?.main.icon || "mdi:alert");
+    const marks = active ? `<ha-icon icon="${rcEsc(active)}" style="${markAt(398, 24)};--mdc-icon-size:15px"></ha-icon>` : "";
+    const scene = bannerScene({ wall: placeWall(spec), night, state: { spec, alert }, draw, marks });
     const chip = `<span class="bpill" title="${rcEsc(status.text)}" aria-label="${rcEsc(status.text)}"><span class="bdot"></span><span class="bpt">${rcEsc(status.text)}</span></span>`;
     return `
       <div class="banner${night ? " night" : ""}">
@@ -291,7 +341,7 @@ class TimelineCard extends RcCard {
       tlPlacePill(banner || row.closest(".head"), row, banner?.querySelector(".ground"));
     }
     fitScene(this.shadowRoot, ".head :is(.title, .subt, .bpill, .evt)", 0.55);
-    clearText(this.shadowRoot, ".head :is(.title, .subt, .bpill, .evt)");
+    for (const line of this.shadowRoot?.querySelectorAll?.(".names, .pts, .hours") || []) tlKeepApart(line);
   }
 
   // The filter pills: every category with entries, after "All"; a lone category needs no filter.
@@ -353,49 +403,171 @@ class TimelineCard extends RcCard {
     this._render();
   }
 
-  _replayBar(m) {
-    if (this._config.show_replay === false || !m.range) return "";
-    const active = this._replayAt != null;
-    const cur = active ? Math.min(Math.max(this._replayAt, m.range.min), m.range.max) : m.range.max;
-    const when = active ? this._time(cur) : this._t("replay_live");
-    const playLabel = this._t(this._playing ? "replay_pause" : "replay_play");
-    const liveBtn = active ? `<button class="rb" data-k="replay-live">${rcEsc(this._t("replay_live"))}</button>` : "";
-    return `<div class="replay${active ? " on" : ""}">
-      <div class="rhead">
-        <span class="rtitle">${rcEsc(this._t("replay_label"))}</span>
-        <span class="rwhen">${rcEsc(when)}</span>
-        <button class="rb${this._playing ? " on" : ""}" data-k="replay-play" aria-pressed="${!!this._playing}">${rcEsc(playLabel)}</button>
-        ${liveBtn}
-      </div>
-      <input class="rslider" data-k="replay-slider" type="range" min="${m.range.min}" max="${m.range.max}" step="1000" value="${cur}" aria-label="${rcEsc(this._t("replay_label"))}">
+  // To the previous or the next episode (`way`: -1, 1).
+  _replayStep(m, way) {
+    this._replayStop();
+    const at = this._at(m) ?? m.now;
+    const times = tlEpisodes(m.items, m.now).map((e) => e.from).sort((a, b) => a - b);
+    const next = way < 0 ? times.findLast((t) => t < at) : times.find((t) => t > at);
+    this._replayAt = next ?? (way < 0 ? (times[0] ?? null) : null);
+    this._render();
+  }
+
+  // "41 min", "3 hr 31 min", in the card's language.
+  _span(ms) {
+    const min = Math.max(0, Math.round(ms / 60000));
+    const unit = (n, u) => {
+      try {
+        return new Intl.NumberFormat(this._lang(), { style: "unit", unit: u, unitDisplay: "short" }).format(n);
+      } catch {
+        return `${n} ${u === "hour" ? "h" : "min"}`;
+      }
+    };
+    return [min >= 60 && unit(Math.floor(min / 60), "hour"), (min % 60 || min < 60) && unit(min % 60, "minute")].filter(Boolean).join(" ");
+  }
+
+  // What an episode is called, in full and on the line of time.
+  _epName(e) {
+    const people = e.items.filter((i) => i.domain === "person").map((i) => i.title);
+    const who = (e.kind === "cleaning" ? [e.main.title] : [...new Set(people)]).map((n) => ` · ${n}`).join("");
+    if (e.kind === "room") {
+      const one = new Set(e.items.map((i) => i.id || i.title)).size === 1;
+      return { long: one ? e.main.title : e.room || e.main.title, short: e.room || e.main.title };
+    }
+    if (e.kind === "alert") return { long: e.main.title, short: this._t("ep_alert") };
+    return { long: `${this._t(`ep_${e.kind}`)}${who}`, short: this._t(e.kind === "cleaning" ? "ep_cleaning" : `ep_${e.kind}_short`) };
+  }
+
+  _when(e) {
+    return e.ongoing || e.to - e.from < 60000 ? this._time(e.from) : `${this._time(e.from)} – ${this._time(e.to)}`;
+  }
+
+  // One episode: its place, its time, its name, how long it took and where, then the latest state of what took part.
+  _episode(e, current) {
+    const name = this._epName(e).long;
+    const latest = [...new Map([...e.items].reverse().map((i) => [i.id || i.title, i])).values()].sort((a, b) => b.t - a.t);
+    const chips = latest.slice(0, 3).map((i) => `<span class="ch t-${i.tone}"><ha-icon icon="${rcEsc(i.icon)}"></ha-icon><span>${rcEsc(latest.length > 1 && i.title !== name ? `${i.title} · ${i.line}` : i.line)}</span></span>`);
+    if (latest.length > 3) chips.push(`<span class="ch t-idle"><span>+${latest.length - 3}</span></span>`);
+    const long = e.to - (e.ongoing ? e.since : e.from);
+    const facts = [e.room !== name && e.room, long >= 60000 && this._span(long)].filter(Boolean).join(" · ");
+    const h = new Date(e.from).getHours() + new Date(e.from).getMinutes() / 60;
+    const key = `${e.kind}-${e.from}-${e.main.id}`;
+    const open = this._opened === key;
+    const rows = open ? `<div class="gr eprows">${e.items.map((r, i) => this._row(r, i === e.items.length - 1)).join("")}</div>` : "";
+    return `<button class="ep t-${e.tone}${current ? " now" : ""}" data-key="${rcEsc(key)}" aria-expanded="${open}">
+      <span class="pic">${vignette(sceneOf(e), h < 7.5 || h >= 17.5)}</span>
+      <span class="epx"><span class="epw">${rcEsc(this._when(e))}</span><span class="epn">${rcEsc(name)}</span>${facts ? `<span class="epf">${rcEsc(facts)}</span>` : ""}<span class="chs">${chips.join("")}</span></span>
+    </button>${rows}`;
+  }
+
+  // The cursor over a line of time: what moves it (a range input over the whole line), its bar and its time.
+  _cursor(m, at) {
+    const live = at == null;
+    const x = tlShare(live ? m.range.max : at, m.range);
+    const text = live ? this._t("replay_live") : this._time(at);
+    const input = this._config.show_replay === false ? "" : `<input class="rslider" data-k="replay-slider" type="range" min="${m.range.min}" max="${m.range.max}" step="1000" value="${live ? m.range.max : at}" aria-label="${rcEsc(this._t("replay_label"))}" aria-valuetext="${rcEsc(text)}">`;
+    return `<i class="cur" style="left:${x}%"></i><span class="bub" style="--x:${x}%">${rcEsc(text)}</span>${input}`;
+  }
+
+  // The day on one line, its episodes on it.
+  _track(m, { at, all }) {
+    const line = [...all].sort((a, b) => a.from - b.from);
+    const now = at ?? m.now;
+    return `<div class="track">
+      <div class="bar"><i class="done" style="width:${tlShare(now, m.range)}%"></i>${line.map((e) => `<i class="seg t-${e.tone}${e.from > now ? " fut" : ""}" style="${tlPlace(e.from, e.mark, m.range, 7)}"></i>`).join("")}</div>
+      ${this._cursor(m, at)}
+      <div class="names">${line.map((e) => `<span style="left:${(tlShare(e.from, m.range) + tlShare(e.mark, m.range)) / 2}%">${rcEsc(this._epName(e).short)}</span>`).join("")}</div>
     </div>`;
   }
 
-  _replayView(m) {
-    if (this._config.show_replay === false || this._replayAt == null || !m.range) return "";
-    const snap = tlReplay(m.items, this._replayAt, this._hass, this._t("replay_other"));
-    if (!snap.groups.length) return "";
-    return `<div class="rrooms">${snap.groups
-      .map(
-        (g) => `<div class="rroom">
-          <div class="gh">${rcEsc(g.room)}</div>
-          <div class="rgrid">${g.items
-            .map(
-              (it) => `<button class="rtile t-${it.tone}" data-id="${rcEsc(it.id)}">
-                <span class="ei"><ha-icon icon="${rcEsc(it.icon)}"></ha-icon></span>
-                <span class="rx"><span class="en">${rcEsc(it.title)}</span><span class="es">${rcEsc(it.line)}</span></span>
-              </button>`,
-            )
-            .join("")}</div>
-        </div>`,
-      )
-      .join("")}</div>`;
+  // One line per room and per person, the episodes in bands behind them.
+  _rooms(m, { at, all, seen }) {
+    const now = at ?? m.now;
+    const lanes = tlLanes(m.items, this._t("replay_other"));
+    const px = (t) => tlShare(t, m.range);
+    const labels = lanes.map((l) => {
+      const e = l.items.find((i) => i.t <= now);
+      const main = l.items.find((i) => i.t <= now && epActive(i) && !l.items.some((x) => x.id === i.id && x.t > i.t && x.t <= now)) || e;
+      const line = main ? (l.person ? main.line : `${tlWithoutRoom(main.title, l.name)} · ${main.line}`) : "";
+      return `<button class="lane t-${main?.tone ?? "idle"}" data-id="${rcEsc((main || l.items[0]).id)}" title="${rcEsc(line)}"><span class="en">${rcEsc(l.name)}</span><span class="es">${rcEsc(line)}</span></button>`;
+    });
+    const rows = lanes.map((l) => {
+      // Of the entries at the same place on the line, the latest.
+      const marks = [];
+      for (const i of l.items) if ((i.tone !== "idle" || l.person) && !(marks[0] && px(marks[0].t) - px(i.t) < 1)) marks.unshift(i);
+      return `<div class="row"><i class="rail"></i>${tlSpans(l.items, m.now).map((s) => `<i class="seg t-${s.tone}${s.from > now ? " fut" : ""}" style="${tlPlace(s.from, s.to, m.range, 7)}"></i>`).join("")}<div class="pts">${marks.map((i) => `<span class="pt2 t-${i.tone}${i.t > now ? " fut" : ""}" style="left:${px(i.t)}%"><ha-icon icon="${rcEsc(i.icon)}"></ha-icon></span>`).join("")}</div></div>`;
+    });
+    const bands = all.map((e) => `<i class="band t-${e.tone}${e.from === seen[0]?.from ? " on" : ""}" style="${tlPlace(e.from, e.mark, m.range, 14)}"></i>`);
+    return `<div class="rooms"><div class="lanes">${labels.join("")}</div><div class="plot">${bands.join("")}${rows.join("")}${this._cursor(m, at)}<div class="hours">${this._hours(m.range)}</div></div></div>`;
+  }
+
+  // The hours under the lines, five or six at most (the days over several days).
+  _hours({ min, max }) {
+    const hour = 3600000;
+    const step = [1, 2, 3, 4, 6, 12, 24, 48].find((h) => (max - min) / (h * hour) <= 6) * hour;
+    const zero = new Date(min);
+    zero.setHours(0, 0, 0, 0);
+    let out = "";
+    for (let t = zero.getTime(); t <= max; t += step) {
+      if (t < min) continue;
+      const text = step >= 24 * hour ? { weekday: "short" } : { hour: "numeric" };
+      out += `<span style="left:${tlShare(t, { min, max })}%">${rcEsc(new Intl.DateTimeFormat(this._lang(), text).format(new Date(t)))}</span>`;
+    }
+    return out;
+  }
+
+  // What is still on or open, outside the episodes shown above it.
+  _still(m, at) {
+    const on = tlReplay(m.items, at ?? m.now).filter((i) => epActive(i) && i.cat !== "people" && i.tone !== "alert").slice(0, 3);
+    if (!on.length) return "";
+    return `<div class="still"><span class="lab">${rcEsc(this._t("ongoing"))}</span>${on.map((i) => `<button class="ch t-${i.tone}" data-id="${rcEsc(i.id)}"><ha-icon icon="${rcEsc(i.icon)}"></ha-icon><span>${rcEsc(`${i.title} · ${this._span((at ?? m.now) - i.t)}`)}</span></button>`).join("")}</div>`;
+  }
+
+  // The state of the house at the moment looked at: the last nine entities to have changed by then.
+  _snapshot(m, at) {
+    const tiles = tlReplay(m.items, at).slice(0, 9).map(
+      (it) => `<button class="rtile t-${it.tone}" data-id="${rcEsc(it.id)}"><span class="ei"><ha-icon icon="${rcEsc(it.icon)}"></ha-icon></span><span class="rx"><span class="en">${rcEsc(it.title)}</span><span class="es">${rcEsc(it.line)}</span></span></button>`,
+    );
+    return tiles.length ? `<div class="lab">${rcEsc(this._t("home_at", { time: this._time(at) }))}</div><div class="rgrid">${tiles.join("")}</div>` : "";
+  }
+
+  _viewNow() {
+    return this._view || (this._config.view === "rooms" ? "rooms" : "episodes");
+  }
+
+  _views() {
+    if (this._config.show_views === false) return "";
+    const v = this._viewNow();
+    const tab = (k, icon) => `<button class="fp vw${v === k ? " on" : ""}" data-v="${k}" aria-pressed="${v === k}"><ha-icon icon="${icon}"></ha-icon>${rcEsc(this._t(`view_${k}`))}</button>`;
+    return `<div class="views">${tab("episodes", "mdi:book-open-variant")}${tab("rooms", "mdi:chart-gantt")}</div>`;
+  }
+
+  // Under the episodes: live, relive the day and the whole list; in replay, the episodes one by one and back to live.
+  _controls(m, at) {
+    const round = (k, icon, label) => `<button class="rb ro" data-k="${k}" title="${rcEsc(label)}" aria-label="${rcEsc(label)}"><ha-icon icon="${icon}"></ha-icon></button>`;
+    const list = `<button class="rb" data-k="events" aria-expanded="${!!this._events}">${rcEsc(this._events ? this._t("show_less") : this._tn("events", m.items.length))}</button>`;
+    if (at != null)
+      return `<div class="ctl"><span class="steps">${round("prev", "mdi:skip-previous", this._t("ep_prev"))}${round("replay-play", this._playing ? "mdi:pause" : "mdi:play", this._t(this._playing ? "replay_pause" : "replay_play"))}${round("next", "mdi:skip-next", this._t("ep_next"))}</span>${this._events ? list : ""}<button class="rb" data-k="replay-live"><ha-icon icon="mdi:broadcast"></ha-icon>${rcEsc(this._t("replay_live"))}</button></div>`;
+    const play = this._config.show_replay === false || !m.range.times.length ? "<span></span>" : `<button class="rb" data-k="replay-play"><ha-icon icon="mdi:play"></ha-icon>${rcEsc(this._t("replay_day"))}</button>`;
+    return `<div class="ctl">${play}${list}</div>`;
+  }
+
+  // The episodes or the rooms, the whole list in the place of the episodes once asked for.
+  _body(m, story) {
+    const { at, seen } = story;
+    const rooms = this._viewNow() === "rooms";
+    const line = rooms ? this._rooms(m, story) : this._track(m, story);
+    if (this._events) return `${this._views()}${line}${this._filters(m)}${this._list(m)}${this._controls(m, at)}`;
+    const max = Math.max(1, Math.round(Number(this._config.max_episodes) || 4));
+    const shown = seen.slice(0, rooms || at != null ? 1 : max).map((e, i) => this._episode(e, i === 0)).join("");
+    const before = !rooms && at != null ? `${this._snapshot(m, at)}${seen[1] ? `<div class="lab">${rcEsc(this._t("just_before"))}</div>${this._episode(seen[1], false)}` : ""}` : "";
+    return `${this._views()}${line}${at == null ? this._still(m, at) : ""}<div class="eps">${shown}${before}</div>${this._controls(m, at)}`;
   }
 
   // The entries shown (filtered, folded, the first `max_events` unless "Show all"), grouped by part of the day.
   _list(m) {
     const f = this._cat(m);
-    const limit = this._config.show_replay !== false && this._replayAt != null ? this._replayAt : null;
+    const limit = this._at(m);
     let rows = m.items.filter((i) => (f === "all" || i.cat === f) && (limit == null || i.t <= limit));
     if (this._config.fold !== false) rows = tlFold(rows);
     const max = Math.max(1, Math.round(Number(this._config.max_events) || 12));
@@ -423,20 +595,38 @@ class TimelineCard extends RcCard {
     const dark = this._dark();
     const night = this._night();
     const minute = Math.floor(m.now / 60000);
-    if (!this._changed([m.state, m.items, m.alerts, m.open, dark, night, minute, this._filter, this._all, this._replayAt, !!this._playing])) return;
+    if (!this._changed([m.state, m.items, m.alerts, dark, night, minute, this._filter, this._all, this._replayAt, !!this._playing, this._view, !!this._events, this._opened])) return;
     const status = this._status(m);
-    const head = c.illustration !== false ? this._banner(m, this._sub(), status) : this._plainHead(m, this._sub(), status);
+    const story = this._story(m);
+    const head = c.illustration !== false ? this._banner(m, this._sub(), status, story) : this._plainHead(m, this._sub(), status);
     const body =
       m.state === "ok"
-        ? `${this._filters(m)}${this._replayBar(m)}${this._replayView(m)}${this._list(m)}`
+        ? this._body(m, story)
         : `<div class="box none">${rcEsc(this._t(m.state === "loading" ? "loading" : m.state === "error" ? "error" : "nothing"))}</div>`;
     this._paint(status.level, head + body, "", `${dark ? " dk" : ""}`);
     this._fitPill();
   }
 
   _bindAfter(root) {
-    for (const b of root.querySelectorAll(".ev[data-id], .rtile[data-id]") || []) rcOn(b, "click", () => rcMoreInfo(this, b.dataset.id));
-    for (const b of root.querySelectorAll(".fp") || [])
+    for (const b of root.querySelectorAll(".ev[data-id], .rtile[data-id], .lane[data-id], .still [data-id]") || []) rcOn(b, "click", () => rcMoreInfo(this, b.dataset.id));
+    for (const b of root.querySelectorAll(".ep") || [])
+      rcOn(b, "click", () => {
+        this._opened = this._opened === b.dataset.key ? null : b.dataset.key;
+        this._render();
+      });
+    for (const b of root.querySelectorAll(".vw") || [])
+      rcOn(b, "click", () => {
+        this._view = b.dataset.v;
+        this._render();
+      });
+    rcOn(root.querySelector('[data-k="events"]'), "click", () => {
+      this._events = !this._events;
+      this._all = false;
+      this._render();
+    });
+    rcOn(root.querySelector('[data-k="prev"]'), "click", () => this._replayStep(this._items, -1));
+    rcOn(root.querySelector('[data-k="next"]'), "click", () => this._replayStep(this._items, 1));
+    for (const b of root.querySelectorAll(".fp[data-f]") || [])
       rcOn(b, "click", () => {
         this._filter = b.dataset.f;
         this._all = false;
@@ -450,7 +640,9 @@ class TimelineCard extends RcCard {
     });
     rcOn(root.querySelector(".rslider"), "input", (ev) => {
       this._replayStop();
-      this._replayAt = Number(ev.target.value);
+      // Dragged to its end: live again.
+      const t = Number(ev.target.value);
+      this._replayAt = t >= Number(ev.target.max) - 1000 ? null : t;
       this._render();
     });
     rcOn(root.querySelector(".more"), "click", () => {
@@ -461,8 +653,6 @@ class TimelineCard extends RcCard {
 
   static styles = `${SCENE_STYLES}
     .banner .marks { color: #fff; }
-    .banner .marks span { font-size: 10.5px; font-weight: 500; color: var(--bs); }
-    .banner .marks .big { font-size: 11.5px; font-weight: 700; color: var(--bt); }
     ha-card { --c: var(--rc-info); }
     ha-card.lvl-alert { --c: var(--rc-alert); } ha-card.lvl-open { --c: var(--rc-info); } ha-card.lvl-idle { --c: var(--rc-idle); }
     .t-ok { --t: var(--rc-ok); } .t-warm { --t: var(--rc-warn); } .t-open { --t: var(--rc-info); } .t-alert { --t: var(--rc-alert); }
@@ -484,20 +674,83 @@ class TimelineCard extends RcCard {
     .fp.fa.on { color: color-mix(in srgb, var(--rc-alert) 40%, var(--primary-text-color, #212121)); border-color: color-mix(in srgb, var(--rc-alert) 60%, transparent); }
     .fp.fa:hover { background: color-mix(in srgb, var(--rc-alert) 8%, transparent); border-color: color-mix(in srgb, var(--rc-alert) 40%, transparent); }
     .fp.on .fn { color: inherit; }
-    .fp:focus-visible, .ev:focus-visible, .more:focus-visible, .rb:focus-visible, .rtile:focus-visible, .rslider:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
-    .replay { margin-top: 10px; padding: 8px 10px; border-radius: 10px; background: var(--secondary-background-color, rgba(127,127,127,.08)); display: flex; flex-direction: column; gap: 6px; }
-    .rhead { display: flex; align-items: center; gap: 8px; min-width: 0; }
-    .rtitle { font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--secondary-text-color); }
-    .rwhen { font-size: 12.5px; font-weight: 600; color: var(--primary-text-color); font-variant-numeric: tabular-nums; margin-right: auto; }
-    .replay.on .rwhen { color: color-mix(in srgb, var(--rc-info) 60%, var(--primary-text-color, #212121)); }
+    .fp:focus-visible, .ev:focus-visible, .more:focus-visible, .rb:focus-visible, .rtile:focus-visible, .ep:focus-visible, .lane:focus-visible, .still .ch:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
     .rb { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; min-height: 28px;
           padding: 0 12px; border-radius: 18px; font-size: 13px; font-weight: 500; color: var(--primary-text-color); background: transparent;
           border: 1px solid color-mix(in srgb, var(--primary-text-color, #212121) 18%, transparent); }
     .rb:hover { background: color-mix(in srgb, var(--rc-info) 8%, transparent); border-color: color-mix(in srgb, var(--rc-info) 40%, transparent); }
     .rb.on { color: color-mix(in srgb, var(--rc-info) 40%, var(--primary-text-color, #212121)); border-color: color-mix(in srgb, var(--rc-info) 60%, transparent); }
-    .rslider { width: 100%; margin: 0; accent-color: var(--rc-info); cursor: pointer; }
-    .rrooms { margin-top: 6px; }
-    .rgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+    .rb { gap: 6px; min-height: 36px; }
+    .rb ha-icon, .vw ha-icon { --mdc-icon-size: 18px; }
+    .rb.ro { width: 36px; padding: 0; border-radius: 50%; }
+    .ctl { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 12px; }
+    .steps { display: flex; gap: 6px; }
+    .views { display: flex; gap: 6px; margin-top: 12px; }
+    .vw { flex: 1; justify-content: center; min-height: 36px; padding: 0 8px; }
+    .lab { font-size: 12px; font-weight: 600; color: var(--secondary-text-color); }
+    /* The line of time and the lines of the rooms: the cursor's bar, its time above, and the range input over them all. */
+    .track, .plot { position: relative; --k: color-mix(in srgb, var(--c) 82%, #000); }
+    .track { height: 56px; margin-top: 12px; }
+    .bar { position: absolute; left: 0; right: 0; top: 27px; height: 10px; border-radius: 5px; overflow: hidden; background: var(--rail); }
+    ha-card { --rail: color-mix(in srgb, var(--primary-text-color, #212121) 10%, transparent); }
+    .done { position: absolute; left: 0; top: 0; bottom: 0; background: var(--rail); }
+    .seg { position: absolute; top: 0; bottom: 0; min-width: 7px; border-radius: 4px; background: var(--t); }
+    .fut { opacity: .35; }
+    .cur { position: absolute; top: 18px; width: 2px; height: 26px; margin-left: -1px; background: var(--k); }
+    .track > .cur::after { content: ""; position: absolute; left: -6px; top: 7px; width: 14px; height: 14px; box-sizing: border-box; border-radius: 50%; background: var(--k); border: 3px solid var(--ha-card-background, var(--card-background-color, #fff)); box-shadow: 0 0 0 1.5px var(--k); }
+    .bub { position: absolute; top: 0; left: clamp(32px, var(--x), calc(100% - 32px)); transform: translateX(-50%); padding: 0 8px; border-radius: 10px; font-size: 11.5px; font-weight: 600;
+           line-height: 20px; white-space: nowrap; color: #fff; background: var(--k); font-variant-numeric: tabular-nums; }
+    .rslider { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; appearance: none; -webkit-appearance: none; }
+    .rslider::-webkit-slider-runnable-track { height: 100%; }
+    .rslider::-webkit-slider-thumb { -webkit-appearance: none; width: 2px; height: 100%; }
+    .rslider::-moz-range-thumb { width: 2px; height: 100%; border: 0; }
+    .track:has(.rslider:focus-visible), .plot:has(.rslider:focus-visible) { outline: 2px solid var(--primary-color); outline-offset: 2px; border-radius: 6px; }
+    .names, .hours { position: absolute; left: 0; right: 0; bottom: 0; height: 15px; }
+    .names span, .hours span { position: absolute; transform: translateX(-50%); font-size: 11px; line-height: 15px; white-space: nowrap; color: var(--secondary-text-color); }
+    .rooms { display: grid; grid-template-columns: minmax(84px, 27%) minmax(0, 1fr); gap: 10px; margin-top: 12px; }
+    .lanes { padding-top: 28px; min-width: 0; }
+    .lane { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; justify-content: center; width: 100%; height: 42px; padding: 0 4px; border-radius: 8px; }
+    .lane:hover { background: color-mix(in srgb, var(--t) 8%, transparent); }
+    .lane.t-alert { background: color-mix(in srgb, var(--t) 12%, transparent); }
+    .lane .en { font-size: 13px; }
+    .lane .es { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .plot { padding: 28px 0 18px; }
+    .plot > .cur { height: auto; bottom: 18px; }
+    .row { position: relative; height: 42px; }
+    .rail { position: absolute; left: 0; right: 0; top: 18px; height: 7px; border-radius: 4px; background: var(--rail); }
+    .row .seg { top: 15px; bottom: auto; height: 13px; }
+    .pts { position: absolute; z-index: 1; inset: 0; }
+    .pt2 { position: absolute; top: 21px; width: 19px; height: 19px; transform: translate(-50%, -50%); border-radius: 50%; display: grid; place-items: center; color: #fff;
+           background: var(--t); box-shadow: 0 0 0 2px var(--ha-card-background, var(--card-background-color, #fff)); }
+    .pt2 ha-icon { --mdc-icon-size: 13px; }
+    .pt2.fut { opacity: 1; color: var(--t); background: color-mix(in srgb, var(--t) 30%, var(--ha-card-background, var(--card-background-color, #fff))); }
+    .band { position: absolute; top: 24px; bottom: 18px; min-width: 14px; border-radius: 7px; background: color-mix(in srgb, var(--t) 10%, transparent); }
+    .band.on { background: color-mix(in srgb, var(--t) 22%, transparent); }
+    /* The episodes. */
+    .eps { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+    .ep { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 10px;
+          background: var(--secondary-background-color, rgba(127,127,127,.08)); }
+    .ep:hover { background: color-mix(in srgb, var(--t) 8%, var(--secondary-background-color, rgba(127,127,127,.08))); }
+    .ep.now { background: color-mix(in srgb, var(--t) 10%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--t) 70%, transparent); }
+    .pic { flex: none; width: 104px; height: 84px; border-radius: 8px; overflow: hidden; display: flex; }
+    .pic svg { width: 100%; height: 100%; display: block; }
+    .epx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .epw { font-size: 12px; font-weight: 600; line-height: 16px; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
+    .ep.now .epw { color: color-mix(in srgb, var(--t) 55%, var(--primary-text-color, #212121)); }
+    .epn { font-size: 14.5px; font-weight: 600; line-height: 19px; color: var(--primary-text-color); overflow-wrap: anywhere; }
+    .epf { font-size: 12.5px; line-height: 17px; color: var(--secondary-text-color); }
+    .chs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+    .ch { box-sizing: border-box; display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; height: 24px; padding: 0 9px 0 6px; border-radius: 12px; font-size: 11.5px; font-weight: 500;
+          color: color-mix(in srgb, var(--t) 50%, var(--primary-text-color, #212121)); background: color-mix(in srgb, var(--t) 15%, transparent); }
+    .ch.t-idle { color: var(--secondary-text-color); }
+    .ch > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ch ha-icon { flex: none; --mdc-icon-size: 14px; }
+    .still { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
+    button.ch { border: 0; margin: 0; font-family: inherit; cursor: pointer; }
+    .eprows { padding: 0 4px; }
+    @container (max-width: 380px) { .pic { width: 80px; height: 65px; } .ep { gap: 10px; } }
+    @container (max-width: 260px) { .pic { display: none; } .rooms { grid-template-columns: 70px minmax(0, 1fr); gap: 6px; } .vw ha-icon { display: none; } }
+    .rgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 6px; }
     .rtile { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px;
              background: var(--secondary-background-color, rgba(127,127,127,.08)); min-width: 0; }
     .rtile:hover { background: color-mix(in srgb, var(--t) 10%, var(--secondary-background-color, rgba(127,127,127,.08))); }
@@ -595,6 +848,8 @@ const tlSchema = (booleans) => (lang) => [
   { name: "entities", selector: { entity: { multiple: true } } },
   { name: "exclude", selector: { entity: { multiple: true } } },
   { name: "hours_to_show", selector: { number: { min: 1, max: 168, step: 1, mode: "box" } } },
+  { name: "view", selector: { select: { mode: "dropdown", options: ["episodes", "rooms"].map((value) => ({ value, label: rcT(TL_I18N, lang, `view_${value}`) })) } } },
+  { name: "max_episodes", selector: { number: { min: 1, max: 20, step: 1, mode: "box" } } },
   { name: "max_events", selector: { number: { min: 1, max: 100, step: 1, mode: "box" } } },
   ...rcBooleans(...booleans),
   {
@@ -604,15 +859,15 @@ const tlSchema = (booleans) => (lang) => [
   ...rcAdvanced(TL_I18N, lang, "language"),
 ];
 
-const TL_HELPERS = ["title", "entities", "exclude", "hours_to_show", "max_events", "fold", "show_replay", "zoom", "language"];
+const TL_HELPERS = ["title", "entities", "exclude", "hours_to_show", "max_events", "fold", "show_replay", "max_episodes", "zoom", "language"];
 
 const TimelineCardEditor = rcEditor({
   card: TimelineCard,
   helpers: TL_HELPERS,
-  schema: tlSchema(["show_title", "show_subtitle", "show_filters", "show_replay", "fold", "illustration", "animations"]),
+  schema: tlSchema(["show_title", "show_subtitle", "show_views", "show_filters", "show_replay", "fold", "illustration", "animations"]),
 });
 
-rcRegister(TimelineCard, TimelineCardEditor, "Timeline Card", "What happened at home today: the logbook grouped by part of the day, with filter pills and repeats folded");
+rcRegister(TimelineCard, TimelineCardEditor, "Timeline Card", "What happened at home today: the logbook told in illustrated episodes, or room by room, with a cursor to go back in time");
 
 // ── Mini card ────────────────────────────────────────────────────────────────
 // The banner alone: the title with how many entries (or the active alerts), then the last entry and how long ago; the
@@ -636,7 +891,7 @@ class TimelineMiniCard extends rcMini(
     const night = this._night();
     const dark = this._dark();
     const minute = Math.floor(m.now / 60000);
-    if (!this._changed(["mini", m.state, m.items[0], m.items.length, m.alerts, m.open, night, dark, minute])) return;
+    if (!this._changed(["mini", m.state, m.items[0], m.items.length, m.alerts, night, dark, minute])) return;
     const e = m.items[0];
     const status = this._status(m);
     const text = e ? `${e.title} · ${e.line} · ${this._ago(e.t, m.now)}` : this._t(m.state === "ok" || m.state === "empty" ? "nothing" : m.state === "error" ? "error" : "loading");
@@ -645,7 +900,7 @@ class TimelineMiniCard extends rcMini(
     // `illustration: false`: the plain mini card, like the full card's plain header.
     const banner = c.illustration !== false;
     if (banner)
-      this._fill(`lvl-${status.level} bn${dark ? " dk" : ""}`, this._banner(m, line, status));
+      this._fill(`lvl-${status.level} bn${dark ? " dk" : ""}`, this._banner(m, line, status, this._story(m)));
     else
       this._paintMini({ level: status.level, icon: "mdi:timeline-clock-outline", status: status.text, chips: line, cls: dark ? " dk" : "", bindChips: false, title: m.name });
     const root = this.shadowRoot;
@@ -658,7 +913,7 @@ class TimelineMiniCard extends rcMini(
 const TimelineMiniCardEditor = rcEditor({
   card: TimelineMiniCard,
   helpers: TL_HELPERS,
-  schema: tlSchema(["show_title", "show_subtitle", "show_filters", "fold", "illustration", "animations", "zoom"]),
+  schema: tlSchema(["show_title", "show_subtitle", "show_views", "show_filters", "fold", "illustration", "animations", "zoom"]),
 });
 
 rcRegister(TimelineMiniCard, TimelineMiniCardEditor, "Timeline Mini Card", "The last thing that happened at home and how many today, with a zoom to the full timeline");

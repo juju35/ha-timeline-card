@@ -28,28 +28,10 @@ export const mixHex = (a, b, t) => {
   const at = (c, i) => Number.parseInt(c.slice(i, i + 2), 16);
   return `#${[1, 3, 5].map((i) => Math.round(at(a, i) + (at(b, i) - at(a, i)) * t).toString(16).padStart(2, "0")).join("")}`;
 };
-const greyed = (c, t) => {
-  const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(c.slice(i, i + 2), 16));
-  const y = Math.round(0.3 * r + 0.59 * g + 0.11 * b).toString(16).padStart(2, "0");
-  return mixHex(c, `#${y}${y}${y}`, t);
-};
-
-// Pulls every colour of a drawing towards the wall, `m` from 0 (as it is) to 1 (the wall).
-export const muted = (k, svg, m = k(0.56, 0.6)) =>
-  svg.replace(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/gi, (c) => {
-    const full = c.length === 4 ? `#${[...c.slice(1)].map((x) => x + x).join("")}` : c;
-    return full === "#000000" ? full : mixHex(greyed(full, 0.42), k.wall, m);
-  });
 
 // Shapes, as markup.
 export const rectSvg = (x, y, w, h, f, rx = 0, e = "") =>
   `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}"${rx ? ` rx="${rx}"` : ""} ${e}/>`;
-
-// A shape filled with one colour fading from `o1` to `o2`: light spilling on the floor, a beam.
-export const fadeSvg = (d, c, o1, o2, x1 = 0, y1 = 0, x2 = 0, y2 = 1) => {
-  const i = nextId();
-  return `<linearGradient id="${i}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"><stop offset="0" stop-color="${c}" stop-opacity="${o1}"/><stop offset="1" stop-color="${c}" stop-opacity="${o2}"/></linearGradient><path d="${d}" fill="url(#${i})"/>`;
-};
 export const dotSvg = (x, y, r, f, e = "") =>
   `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" ${e}/>`;
 export const pathSvg = (d, f = "none", s = null, w = 2, e = "") =>
@@ -66,20 +48,16 @@ export const tiled = (w, h, inner, x, y, ww, hh, e = "") => {
   const i = nextId();
   return `<pattern id="${i}" width="${w}" height="${h}" patternUnits="userSpaceOnUse">${inner}</pattern><rect x="${x}" y="${y}" width="${ww}" height="${hh}" fill="url(#${i})" ${e}/>`;
 };
-export const plantSvg = (k, x, m = 0.42, z = 1) =>
-  muted(k, `<g transform="translate(${x} 80) scale(${z})"><path d="M0 -10Q-9 -16 -10 -27Q-1 -22 0 -10M0 -10Q9 -15 11 -25Q2 -21 0 -10M0 -10Q-3 -22 1 -33Q5 -22 0 -10M0 -10Q-10 -10 -14 -17Q-5 -18 0 -10M0 -10Q9 -9 14 -15Q6 -17 0 -10" fill="#4aa564"/><path d="M0 -10Q-5 -18 -9 -25M0 -10Q5 -17 10 -24M0 -10Q0 -22 1 -31" stroke="#2f8048" stroke-width=".8" fill="none"/><path d="M-7 -11H7L5 0H-5Z" fill="#d0744a"/><rect x="-8" y="-13" width="16" height="3.2" rx="1" fill="#e08a5e"/><path d="M-5.6 -6H5.6" stroke="#a8532f" stroke-width=".8"/></g>`, m);
 
-// Wall and floor, by day and by night.
-export const WALLS = {
-  main: ["#f6ecdf", "#2a2521", "#c08a5b", "#59402c"],
-};
-
-// The wall of any width: the scene stands on its right edge (x 456), its texture repeats to the left.
-export const wallSvg = (k) => {
+// A wall `w` wide and `h` high: wallpaper and a skirting board inside, bricks or tiles, or the open sky.
+export const wallFace = (k, cover, x, y, w, h) => {
+  const face = rectSvg(x, y, w, h, k.wall);
+  const joint = mixHex(k.wall, k("#7a6a55", "#ffffff"), k(0.16, 0.07));
+  if (cover === "sky") return face;
+  if (cover === "bricks") return face + tiled(24, 19, pathSvg("M0 9H24M0 18.5H24M5 9.5V18.5M17 0V9", "none", joint, 1), x, y, w, h);
+  if (cover === "tiles") return face + tiled(16, 16, pathSvg("M0 15.5H16M15.5 0V16", "none", mixHex(k.wall, k("#4f7f92", "#ffffff"), k(0.2, 0.07)), 1), x, y, w, h);
   const skirting = k("#ffffff", "#59616f");
-  return band(0, 80.5, k.wall) + fadeSvg("M-1200 0H456V80H-1200Z", k("#6b5a48", "#000000"), 0, k(0.1, 0.22)) +
-    tiled(16, 80, rectSvg(4, 0, 8, 80, "#ffffff"), -1200, 0, 1656, 74, `opacity="${k(0.3, 0.028)}"`) +
-    band(73.5, 7, skirting) + band(73.5, 1, mixHex(skirting, "#5b6778", 0.22)) + band(78.6, 1.4, mixHex(skirting, "#5b6778", 0.18));
+  return face + tiled(16, 80, rectSvg(4, 0, 8, 80, "#ffffff"), x, y, w, h - 6, `opacity="${k(0.3, 0.028)}"`) + rectSvg(x, y + h - 6, w, 6, skirting) + rectSvg(x, y + h - 6, w, 1, mixHex(skirting, "#5b6778", 0.22));
 };
 
 // The 10 px of floor under it.

@@ -22,6 +22,11 @@ const make = async (tag, config = {}, hass = makeHass()) => {
   await settle();
   return card;
 };
+// The whole list of entries, behind its button.
+const openList = (card) => {
+  card._events = true;
+  return redraw(card);
+};
 const redraw = (card) => {
   card._sig = null;
   card._render();
@@ -95,7 +100,7 @@ test("exclude patterns and folded repeats", () => {
   assert.deepEqual(json(rows.map((r) => [r.id, r.count])), [["a", 2], ["b", 1], ["a", 1], ["a", 1]]);
 });
 
-test("full card: the logbook read over today, grouped by part of the day, newest first", async () => {
+test("full card: the logbook read over today, its list grouped by part of the day, newest first", async () => {
   const hass = makeHass();
   const card = await make("timeline-card", {}, hass);
   assert.equal(hass.calls.length, 1);
@@ -108,8 +113,8 @@ test("full card: the logbook read over today, grouped by part of the day, newest
   assert.equal(m.items.length, LOG.length);
   assert.deepEqual(json(m.counts), { people: 1, openings: 3, devices: 8, alerts: 2 });
   assert.equal(m.alerts, 0, "the alarm is disarmed now");
-  assert.ok(m.open, "the bedroom window is still open");
-  const html = card.shadowRoot.innerHTML;
+  assert.doesNotMatch(card.shadowRoot.innerHTML, /class="list"/, "behind its button");
+  const html = openList(card);
   assert.match(html, /<div class="title">Today at home<\/div>/);
   assert.match(html, /<span class="bpt">14 events<\/span>/);
   assert.match(html, /<div class="subt">Friday, November 27<\/div>/);
@@ -126,7 +131,7 @@ test("full card: the logbook read over today, grouped by part of the day, newest
 
 test("filter pills: only the categories with entries; a click filters, a missing category shows all", async () => {
   const card = await make("timeline-card");
-  const html = card.shadowRoot.innerHTML;
+  const html = openList(card);
   assert.match(html, /<button class="fp on" data-f="all" aria-pressed="true">All<\/button>/);
   assert.match(html, /data-f="alerts" aria-pressed="false">Alerts<span class="fn">2<\/span>/);
   card._filter = "people";
@@ -136,11 +141,12 @@ test("filter pills: only the categories with entries; a click filters, a missing
   card._filter = "nothing-here";
   assert.match(redraw(card), /data-id="light.living_room"/);
   const one = await make("timeline-card", { entities: ["light.living_room"] });
-  assert.doesNotMatch(one.shadowRoot.innerHTML, /class="filters"/, "a lone category needs no filter");
+  assert.doesNotMatch(openList(one), /class="filters"/, "a lone category needs no filter");
 });
 
 test("max_events: the first rows, then Show all and Show less", async () => {
   const card = await make("timeline-card", { max_events: 4 });
+  openList(card);
   assert.equal((card.shadowRoot.innerHTML.match(/class="ev /g) || []).length, 4);
   assert.match(card.shadowRoot.innerHTML, /<button class="more">Show all \(10\)<\/button>/);
   card._all = true;
@@ -151,6 +157,7 @@ test("max_events: the first rows, then Show all and Show less", async () => {
 
 test("fold: false shows every change", async () => {
   const card = await make("timeline-card", { fold: false });
+  openList(card);
   assert.match(card.shadowRoot.innerHTML, /<button class="more">Show all \(14\)<\/button>/);
   assert.doesNotMatch(card.shadowRoot.innerHTML, /class="ec"/);
 });
@@ -173,9 +180,8 @@ test("an active alert turns the pill red and puts the alert forward in the heade
   assert.match(html, /<ha-card class="lvl-alert">/);
   assert.match(html, /<span class="bpt">1 alert<\/span>/);
   assert.match(html, /class="beacon"/);
-  // The larger disc of the picture is the alert's, the last entry of the day or not.
-  assert.match(html, /<circle cx="425" cy="35" r="21" fill="#e53935"/);
-  assert.match(html, /<button class="ev t-alert" data-id="binary_sensor.kitchen_leak">/);
+  assert.match(html, /<div class="marks"><ha-icon icon="mdi:water-alert"/, "its icon on the picture");
+  assert.match(html, /<button class="ep t-alert now" data-key="alert-\d+-binary_sensor.kitchen_leak"/, "the first episode");
 });
 
 test("the REST API when there is no WebSocket; loading, error and nothing yet", async () => {
@@ -232,7 +238,7 @@ test("the rows open their entity's details; the filters and Show all redraw", as
   const rows = [node({ id: "person.sam" })];
   const pills = [node({ f: "openings" })];
   const more = node({});
-  card.shadowRoot.querySelectorAll = (s) => (s.includes(".ev[data-id]") ? rows : s === ".fp" ? pills : []);
+  card.shadowRoot.querySelectorAll = (s) => (s.includes(".ev[data-id]") ? rows : s === ".fp[data-f]" ? pills : []);
   card.shadowRoot.querySelector = (s) => (s === ".more" ? more : fakeNode());
   card._bindAfter(card.shadowRoot);
   rows[0].fn();
@@ -250,7 +256,7 @@ test("mini card: the title with the count, then the last entry and how long ago"
   assert.match(html, /<span class="bpt">14 events<\/span>/);
   assert.match(html, /<button class="subt evt" data-id="media_player.tv"[^>]*>TV · Playing · 3 minutes ago<\/button>/);
   card._zoomed = true;
-  assert.match(redraw(card), /class="list"/);
+  assert.match(redraw(card), /class="eps"/);
 });
 
 test("mini card: illustration false is plain collapsed and zoomed, true or omitted keeps the banner", async () => {
@@ -268,7 +274,7 @@ test("mini card: illustration false is plain collapsed and zoomed, true or omitt
   card._sig = null;
   card._render();
   assert.doesNotMatch(card.shadowRoot.innerHTML, /class="banner/, "no banner zoomed");
-  assert.match(card.shadowRoot.innerHTML, /class="list"/);
+  assert.match(card.shadowRoot.innerHTML, /class="eps"/);
 });
 
 test("night: the dark theme darkens the hall", async () => {
@@ -301,7 +307,7 @@ test("the editor writes only what differs from the defaults", () => {
   ed.hass = makeHass();
   const form = ed.children[0];
   const names = form.schema.flatMap((s) => (s.schema ? s.schema.map((x) => x.name) : [s.name]));
-  for (const n of ["entities", "exclude", "hours_to_show", "max_events", "show_filters", "fold", "illustration_theme", "language"]) assert.ok(names.includes(n), n);
+  for (const n of ["view", "show_views", "max_episodes", "entities", "exclude", "hours_to_show", "max_events", "show_filters", "fold", "illustration_theme", "language"]) assert.ok(names.includes(n), n);
   let out;
   ed.dispatchEvent = (e) => (out = e.detail.config);
   form.listeners["value-changed"]({ detail: { value: { type: "custom:timeline-card", max_events: 12, fold: true, entities: ["person.sam"] } } });
@@ -310,78 +316,4 @@ test("the editor writes only what differs from the defaults", () => {
   mini.setConfig({ type: "custom:timeline-mini-card" });
   mini.hass = makeHass();
   assert.ok(mini.children[0].schema.some((s) => s.name === "zoom"));
-});
-
-test("the header shows the last five entries, oldest first, the latest one larger", async () => {
-  const card = await make("timeline-card", {});
-  const marks = card.shadowRoot.innerHTML.match(/<div class="marks">[\s\S]*?<\/div>/)[0];
-  assert.equal(marks.match(/<ha-icon /g).length, 5);
-  assert.equal(marks.match(/<span class="big"/g).length, 1);
-  const times = [...marks.matchAll(/<span[^>]*left:([\d.]+)px[^>]*>(\d+:\d+)</g)].map((x) => Number(x[1]));
-  assert.deepEqual(times, [...times].sort((a, b) => b - a));
-});
-
-test("the header's entries: the latest at the right, an older alert kept clear of the text", () => {
-  const items = Array.from({ length: 8 }, (_, id) => ({ id, tone: "info", icon: "mdi:x", t: id }));
-  const draw = (alert) => json(tl.headEntries(items, alert, 446)).map((e) => ({ t: e.t, r: e.r, from: e.x - e.r }));
-  assert.deepEqual(draw(null).map((e) => e.t), [0, 1, 2, 3, 4]);
-  assert.equal(draw(null)[0].r, 21, "the latest, larger");
-  for (const id of [0, 1, 2, 3, 4, 6, 7]) {
-    const shown = draw(id);
-    const at = shown.find((e) => e.t === id);
-    assert.equal(at.r, 21, `alert ${id}, larger`);
-    assert.ok(at.from > 300, `alert ${id} at ${at.from}`);
-    assert.deepEqual(shown.map((e) => e.t), shown.map((e) => e.t).sort((a, b) => a - b), "in the order of the day");
-  }
-  assert.deepEqual(json(tl.headEntries([], null, 446)), []);
-});
-
-test("home replay reconstructs room and device states at a chosen moment without extra queries", async () => {
-  const hass = makeHass({
-    areas: { living: { name: "Living room" }, hall: { name: "Hallway" } },
-    entities: {
-      "light.living_room": { area_id: "living" },
-      "binary_sensor.front_door": { device_id: "dev_door" },
-    },
-    devices: { dev_door: { area_id: "hall" } },
-  });
-  const card = await make("timeline-card", {}, hass);
-  const callsBefore = hass.calls.length;
-  // Live mode renders the replay bar with slider and Play button.
-  const liveHtml = card.shadowRoot.innerHTML;
-  assert.match(liveHtml, /class="rslider"/);
-  assert.match(liveHtml, /data-k="replay-play"/);
-  assert.doesNotMatch(liveHtml, /class="rrooms"/);
-
-  // Move to 13:22: living room light was turned off at 13:20, front door closed at 8:12:40, bedroom window not opened yet.
-  const target = at(13, 22) * 1000;
-  const snap = tl.tlReplay(card._items.items, target, hass, "Other");
-  assert.deepEqual(
-    json(snap.groups.map((g) => [g.room, g.items.map((i) => [i.id, i.rawState])])),
-    [
-      ["Hallway", [["binary_sensor.front_door", "off"]]],
-      ["Living room", [["light.living_room", "off"]]],
-      ["Other", [["alarm_control_panel.home", "armed_away"], ["vacuum.robot", "docked"]]],
-    ],
-  );
-  card._replayAt = target;
-  const replayHtml = redraw(card);
-  assert.match(replayHtml, /class="rrooms"/);
-  assert.match(replayHtml, /Living room/);
-  assert.match(replayHtml, /Hallway/);
-  assert.match(replayHtml, /data-k="replay-live"/);
-  assert.doesNotMatch(replayHtml, /data-id="media_player\.tv"/, "events after 13:22 are hidden");
-  assert.equal(hass.calls.length, callsBefore, "no extra logbook query");
-
-  // Play/Pause toggles timer cleanly and disconnectedCallback stops it.
-  card._replayToggle(card._items);
-  assert.equal(card._playing, true);
-  assert.ok(tl.window.intervals.size >= 1);
-  card.disconnectedCallback();
-  assert.equal(card._playing, false);
-  assert.equal(card._replayAt, null);
-
-  // show_replay: false hides the replay slider completely.
-  const hidden = await make("timeline-card", { show_replay: false }, makeHass());
-  assert.doesNotMatch(hidden.shadowRoot.innerHTML, /class="replay"/);
 });

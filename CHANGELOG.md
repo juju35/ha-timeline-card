@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.6.0 - 2027-01-02
+
+### Features
+- **The day in episodes**: the card is redrawn. The logbook is gathered into illustrated episodes: someone back home, a departure, a cleaning, the home waking up, an alert, and what happened in each room. Each one shows its place, its time, how long it took and what took part; a tap lists its entries.
+- **By room**: a second view with one line per room and per person, showing what was open or on and for how long. Two buttons switch between the views; `view: rooms` opens the card on it, `show_views: false` removes the buttons.
+- **One line of time**: the cursor of Home Replay now moves along the day itself, in both views, with buttons for the previous and the next episode. The header shows the place of the moment looked at.
+- **Still on**: what is still open or on, and for how long.
+- The whole list, with its filter pills, opens from the button with the number of events. `max_events`, `fold` and `show_filters` apply to it.
+- `max_episodes`: how many episodes are shown (4 by default).
+
 ## 1.5.0 - 2027-01-02
 
 ### Features

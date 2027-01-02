@@ -20,31 +20,31 @@
   <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/images/logbook.svg" alt="Logbook" height="36">
 </p>
 
-A Lovelace card that shows **what happened at home today**: Home Assistant's logbook made readable, grouped by part of the day, with filter pills and repeats folded.
+A Lovelace card that shows **what happened at home today**: Home Assistant's logbook told in illustrated episodes, or drawn room by room, with a cursor to go back in time.
 
 [![Open your Home Assistant instance and open a repository inside the Marketplace.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=juju35&repository=ha-timeline-card&category=plugin)
 
 | Card | Type | What it shows |
 |---|---|---|
-| [Timeline](#screenshots) | `custom:timeline-card` | Today's logbook grouped by part of the day, each entry in the colour of its state, with filter pills by kind. |
+| [Timeline](#screenshots) | `custom:timeline-card` | The day in illustrated episodes, or one line per room, with a cursor to go back in time and the whole list behind a button. |
 | [Timeline mini](#timeline-mini) | `custom:timeline-mini-card` | How many entries today and the last one, with a zoom to the full timeline. |
 
-| Today | An alert |
+| Episodes | By room |
 |---|---|
-| <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-day.png" alt="Today" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-alert.png" alt="An alert" width="400"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-day.png" alt="Episodes" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-rooms.png" alt="By room" width="400"> |
 
 ## Features
 
-- **Grouped by part of the day**: night, morning, afternoon and evening, newest first, with the time of each entry
-- **The colour of the state**: green at home or all clear, blue open (or in another zone), amber a device at work, violet a media playing, red an alert, grey at rest; an icon for each kind (door open or closed, window, lock, light, vacuum, alarm…)
-- **Filter pills** by kind — *people*, *openings*, *devices*, *alerts* — shown only for the kinds that have entries, with their count
-- **Home Replay**: move a time slider (or press *Play*) through the recorded events already loaded from the logbook to inspect each device's state at a chosen moment, grouped by room
-- **Repeats folded**: an entity changing several times in a row is one row with `×3`
-- **The first rows, then *Show all***: `max_events` rows (12 by default), the rest one tap away
+- **Episodes**: the entries gathered into what happened, each with the picture of its place: someone back home, a departure, a cleaning, the home waking up, an alert (before everything else while it is active), and what happened in a room
+- **By room**: one line per room and per person, with what was open, on or playing and for how long, and the episodes in bands behind
+- **Home Replay**: drag the cursor along the line of time (or press *Relive the day*) to see the house as it was: the current episode, the state of each device, and the header's picture follow; the previous and next episodes are one tap away
+- **Still on**: what is still open or on, and for how long
+- **Tap an episode** to list its entries, and an entry to open its entity's details
+- **The whole list**, behind the button with the number of events: grouped by part of the day, with filter pills by kind (*people*, *openings*, *devices*, *alerts*), repeats folded into one row with `×3`, and the first `max_events` rows before *Show all*
+- **The colour of the state**: green at home or all clear, blue open (or in another zone), amber a device at work, violet a media playing, red an alert, grey at rest
 - **Your choice of entities**: only some (`entities`), or all but some (`exclude`, with patterns such as `sensor.*`)
-- **Illustrated header**: the last entries of the day (five at most, those the text leaves room for) on their line, each with its icon, in the colour of its tone, with its time; the latest one is larger, or the active alert, in a red light that pulses; the dark theme brings the night
+- **Illustrated header**: the place of the current episode (the front door, the house, the living room, a bedroom, the kitchen, a bathroom, an office, a garage), with an active alert in a red light that pulses; the dark theme brings the night
 - **Mini card**: the title with the count (or the active alerts), then the last entry and how long ago; its zoom button opens the full timeline in place
-- **Tap an entry** to open its entity's details
 - **Light on the dashboard**: the logbook is read once the card is on screen, then every minute
 - Visual editor for both cards, light and dark themes, 22 languages, no external dependency
 
@@ -93,7 +93,12 @@ Every option is in the visual editor; the patterns of `exclude` (`sensor.*`) are
 # Everything the logbook recorded today
 type: custom:timeline-card
 
-# A few entities over the last 24 hours, the first 8 rows
+# One line per room, without the two view buttons
+type: custom:timeline-card
+view: rooms
+show_views: false
+
+# A few entities over the last 24 hours, the first 6 episodes
 type: custom:timeline-card
 entities:
   - person.sam
@@ -101,7 +106,7 @@ entities:
   - lock.front
   - alarm_control_panel.home
 hours_to_show: 24
-max_events: 8
+max_episodes: 6
 
 # All but the noisy ones
 type: custom:timeline-card
@@ -120,13 +125,16 @@ type: custom:timeline-mini-card
 | `show_title` | boolean | `true` | Both: show the title |
 | `show_subtitle` | boolean | `true` | Both: today's date under the title |
 | `navigation_path` | string | | Both: a tap on the header opens this dashboard path |
+| `view` | string | `episodes` | Both: the view the card opens on, `episodes` or `rooms` |
+| `show_views` | boolean | `true` | Both: the two buttons that switch between the views |
+| `max_episodes` | number | `4` | Both: episodes shown in the episodes view; the others stay on the line of time |
 | `entities` | list | the whole logbook | Both: only these entities |
 | `exclude` | list | | Both: entities left out; in YAML, patterns with `*` such as `sensor.*` or `*_battery` |
 | `hours_to_show` | number | since midnight | Both: the last N hours instead (1 to 168) |
-| `max_events` | number | `12` | Both: rows shown before the *Show all* button |
-| `fold` | boolean | `true` | Both: one row when an entity changes several times in a row |
-| `show_filters` | boolean | `true` | Both: the filter pills |
-| `show_replay` | boolean | `true` | Full card: the Home Replay time slider and room snapshot |
+| `max_events` | number | `12` | Both: rows of the whole list shown before its *Show all* button |
+| `fold` | boolean | `true` | Both: in the whole list, one row when an entity changes several times in a row |
+| `show_filters` | boolean | `true` | Both: the filter pills of the whole list |
+| `show_replay` | boolean | `true` | Both: Home Replay, the cursor that goes back in time (YAML only for the mini card) |
 | `illustration` | boolean | `true` | Both: the illustrated header (`false`: the classic header) |
 | `animations` | boolean | `true` | Both: the animations and the transitions: `false` stops everything that moves in this card, as the reduced motion setting of the system does for all of them |
 | `illustration_theme` | string | `auto` | Both: `auto` (follows the Home Assistant theme: night with a dark theme, day with a light theme), `day` or `night` |
@@ -135,21 +143,27 @@ type: custom:timeline-mini-card
 
 ## Screenshots
 
-| Today | Openings only | Show all |
+| Episodes | By room | An alert |
 |---|---|---|
-| <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-day.png" alt="Today" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-filter.png" alt="Openings only" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-more.png" alt="Show all" width="400"> |
-| <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-day-dark.png" alt="Today, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-filter-dark.png" alt="Openings only, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-more-dark.png" alt="Show all, dark" width="400"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-day.png" alt="Episodes" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-rooms.png" alt="By room" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-alert.png" alt="An alert" width="400"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-day-dark.png" alt="Episodes, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-rooms-dark.png" alt="By room, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-alert-dark.png" alt="An alert, dark" width="400"> |
 
-| An alert | Nothing yet | Narrow |
-|---|---|---|
-| <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-alert.png" alt="An alert" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-empty.png" alt="Nothing yet" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-narrow.png" alt="Narrow" width="300"> |
-| <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-alert-dark.png" alt="An alert, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-empty-dark.png" alt="Nothing yet, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-narrow-dark.png" alt="Narrow, dark" width="300"> |
+**Home Replay**: the house at the moment of the cursor, in both views.
 
-**Home Replay**: move the slider through recorded events to inspect past room and device states.
-
-| Light | Dark |
+| Replay | Replay by room |
 |---|---|
-| <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-replay.png" alt="Home Replay" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-replay-dark.png" alt="Home Replay, dark" width="400"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-replay.png" alt="Replay" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-rooms-replay.png" alt="Replay by room" width="400"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-replay-dark.png" alt="Replay, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-rooms-replay-dark.png" alt="Replay by room, dark" width="400"> |
+
+| The whole list | Openings only |
+|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-events.png" alt="The whole list" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-filter.png" alt="Openings only" width="400"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-events-dark.png" alt="The whole list, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-filter-dark.png" alt="Openings only, dark" width="400"> |
+
+| Nothing yet | Narrow |
+|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-empty.png" alt="Nothing yet" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-narrow.png" alt="Narrow" width="300"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-empty-dark.png" alt="Nothing yet, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-narrow-dark.png" alt="Narrow, dark" width="300"> |
 
 **Alert animation**: while an alert is active, the header's badge and the light behind the alert pulse.
 
@@ -167,6 +181,8 @@ type: custom:timeline-mini-card
 ## How it works
 
 - **Logbook**: read through Home Assistant's WebSocket (`logbook/get_events`, or the REST API when there is no WebSocket) from local midnight, or from `hours_to_show` hours ago, to now; once the card is on screen, then every minute
+- **Episodes**: a *return* or a *departure* is a person who comes home or leaves (or the alarm armed away), with the doors, locks, alarm, lights and media around that moment; a *cleaning* goes from the vacuum's start to its dock; the home *wakes up* with the first lights, shutters or automations between 4 and 10 in the morning; the rest is gathered by room, entries less than 15 minutes apart
+- **Places**: from the name of the entity's area in Home Assistant, else its icon, else the kind of entity
 - **Kinds**: `person` and `device_tracker` are *people*; doors, windows, garage doors, `lock` and `cover` are *openings*; smoke, CO, gas, leak, safety, problem and tamper sensors, `alarm_control_panel` and `siren` are *alerts*; the rest are *devices*
 - **Text**: the entity's name, then Home Assistant's own wording of the state (or the logbook's message, such as *triggered by time*)
 - **Folding**: consecutive changes of the same entity within the same part of the day; the row shows the latest state

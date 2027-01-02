@@ -91,7 +91,7 @@ export const setup = (s) => {
 };
 
 // Creates the card with Home Assistant's state formatting (a function, rebuilt in the page), waits for the logbook,
-// then clicks `open` (a selector) or switches to `replayAt` (ms) when given.
+// then clicks `open` (a selector, or several in turn) or switches to `replayAt` (ms) when given.
 export const mount = async (page, { tag, hass, config, dark, open, replayAt }) => {
   await page.evaluate(
     ({ tag, hass, config, dark }) => {
@@ -103,11 +103,11 @@ export const mount = async (page, { tag, hass, config, dark, open, replayAt }) =
     { tag, hass, config, dark },
   );
   await page.waitForTimeout(300);
-  if (open)
-    await page.evaluate((open) => {
+  for (const selector of [open ?? []].flat())
+    await page.evaluate((s) => {
       const el = document.getElementById("root").firstElementChild;
-      el.shadowRoot.querySelector(open).dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true, detail: 1 }));
-    }, open);
+      el.shadowRoot.querySelector(s).dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true, detail: 1 }));
+    }, selector);
   if (replayAt != null)
     await page.evaluate((t) => {
       const el = document.getElementById("root").firstElementChild;
