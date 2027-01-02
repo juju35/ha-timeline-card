@@ -183,9 +183,9 @@ export const shoot = async ({ prefix, tag, shots, setup, icons = [], ws = "", mo
   for (const s of shots) {
     const lang = "en";
     const width = widthFor(tag, s);
-    const { hass, config, open } = setup(s, lang);
+    const { hass, config, open, replayAt } = setup(s, lang);
     const page = await openPage(browser, { theme: s.theme, width, icons: iconMap, label: `${prefix}-${s.file}`, ws });
-    await mount(page, { tag, hass, config, dark: s.theme === "dark", open });
+    await mount(page, { tag, hass, config, dark: s.theme === "dark", open, replayAt });
     await page.waitForTimeout(400);
     const out = `screenshots/${prefix}-${s.file}.png`;
     const png = await page.screenshot({ clip: await cardClip(page, width), animations: "disabled" });

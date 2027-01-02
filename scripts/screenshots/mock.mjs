@@ -62,18 +62,37 @@ const SPECIAL = { door: { on: "Open", off: "Closed" }, window: { on: "Open", off
 // Serialised with the hass object: a function source the page turns back into Home Assistant's formatEntityState.
 const FORMAT = `(so, s = so.state) => (${JSON.stringify(SPECIAL)}[so.attributes?.device_class]?.[s] ?? ${JSON.stringify(LABELS)}[s] ?? s)`;
 
+const AREAS = {
+  hall: { name: "Hallway" },
+  living: { name: "Living room" },
+  bedroom: { name: "Bedroom" },
+  kitchen: { name: "Kitchen" },
+};
+const ENTITIES = {
+  "binary_sensor.front_door": { device_id: "front_door" },
+  "lock.front": { device_id: "front_door" },
+  "alarm_control_panel.home": { area_id: "hall" },
+  "light.living_room": { area_id: "living" },
+  "media_player.tv": { area_id: "living" },
+  "vacuum.robot": { area_id: "living" },
+  "binary_sensor.bedroom_window": { area_id: "bedroom" },
+  "binary_sensor.kitchen_leak": { area_id: "kitchen" },
+};
+const DEVICES = { front_door: { area_id: "hall" } };
+
 export const setup = (s) => {
   const v = SCENES[s.scene];
   return {
-    hass: { language: "en", locale: { language: "en" }, states: v.states, __log: v.log, __format: FORMAT },
+    hass: { language: "en", locale: { language: "en" }, states: v.states, areas: AREAS, entities: ENTITIES, devices: DEVICES, __log: v.log, __format: FORMAT },
     config: { ...s.config },
     open: s.open,
+    replayAt: s.replayAt,
   };
 };
 
 // Creates the card with Home Assistant's state formatting (a function, rebuilt in the page), waits for the logbook,
-// then clicks `open` (a selector) when given.
-export const mount = async (page, { tag, hass, config, dark, open }) => {
+// then clicks `open` (a selector) or switches to `replayAt` (ms) when given.
+export const mount = async (page, { tag, hass, config, dark, open, replayAt }) => {
   await page.evaluate(
     ({ tag, hass, config, dark }) => {
       const el = document.createElement(tag);
@@ -89,5 +108,12 @@ export const mount = async (page, { tag, hass, config, dark, open }) => {
       const el = document.getElementById("root").firstElementChild;
       el.shadowRoot.querySelector(open).dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true, detail: 1 }));
     }, open);
+  if (replayAt != null)
+    await page.evaluate((t) => {
+      const el = document.getElementById("root").firstElementChild;
+      el._replayAt = t;
+      el._sig = null;
+      el._render();
+    }, replayAt);
   await page.waitForTimeout(300);
 };

@@ -38,6 +38,7 @@ A Lovelace card that shows **what happened at home today**: Home Assistant's log
 - **Grouped by part of the day**: night, morning, afternoon and evening, newest first, with the time of each entry
 - **The colour of the state**: green at home or all clear, blue open (or in another zone), amber a device at work, violet a media playing, red an alert, grey at rest; an icon for each kind (door open or closed, window, lock, light, vacuum, alarm…)
 - **Filter pills** by kind — *people*, *openings*, *devices*, *alerts* — shown only for the kinds that have entries, with their count
+- **Home Replay**: move a time slider (or press *Play*) through the recorded events already loaded from the logbook to inspect each device's state at a chosen moment, grouped by room
 - **Repeats folded**: an entity changing several times in a row is one row with `×3`
 - **The first rows, then *Show all***: `max_events` rows (12 by default), the rest one tap away
 - **Your choice of entities**: only some (`entities`), or all but some (`exclude`, with patterns such as `sensor.*`)
@@ -125,6 +126,7 @@ type: custom:timeline-mini-card
 | `max_events` | number | `12` | Both: rows shown before the *Show all* button |
 | `fold` | boolean | `true` | Both: one row when an entity changes several times in a row |
 | `show_filters` | boolean | `true` | Both: the filter pills |
+| `show_replay` | boolean | `true` | Full card: the Home Replay time slider and room snapshot |
 | `illustration` | boolean | `true` | Both: the illustrated header (`false`: the classic header) |
 | `animations` | boolean | `true` | Both: the animations and the transitions: `false` stops everything that moves in this card, as the reduced motion setting of the system does for all of them |
 | `illustration_theme` | string | `auto` | Both: `auto` (follows the Home Assistant theme: night with a dark theme, day with a light theme), `day` or `night` |
@@ -142,6 +144,12 @@ type: custom:timeline-mini-card
 |---|---|---|
 | <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-alert.png" alt="An alert" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-empty.png" alt="Nothing yet" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-narrow.png" alt="Narrow" width="300"> |
 | <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-alert-dark.png" alt="An alert, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-empty-dark.png" alt="Nothing yet, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-narrow-dark.png" alt="Narrow, dark" width="300"> |
+
+**Home Replay**: move the slider through recorded events to inspect past room and device states.
+
+| Light | Dark |
+|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-replay.png" alt="Home Replay" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-timeline-card/main/screenshots/tl-replay-dark.png" alt="Home Replay, dark" width="400"> |
 
 **Alert animation**: while an alert is active, the header's badge and the light behind the alert pulse.
 
