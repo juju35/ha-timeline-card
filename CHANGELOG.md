@@ -13,6 +13,7 @@
 ### Performance
 - An update of Home Assistant costs next to nothing while the card shows the same: the entries are worked out again only for a new reading, and the card is written only when something it shows has changed.
 - After the first reading, only the last minutes of the logbook are asked for, no longer the whole day every minute; nothing is asked for while the page is hidden.
+- Dragging the cursor writes nothing in the lines under it, however long the logbook.
 
 ### Fixes
 - Going back in time no longer moves the page up: the card keeps its height, and its buttons stay under the finger.

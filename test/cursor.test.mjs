@@ -80,3 +80,27 @@ test("a finger: a tap moves the cursor, a drag sideways too, the page scrolling 
   assert.equal(await page.locator("timeline-card").evaluate((el) => el._replayAt), out.dragged - 60000);
   await page.close();
 });
+
+test("going back in time writes nothing in the lines: only the cursor moves over them", { skip: !browser && "no Chromium or no build" }, async () => {
+  for (const view of ["episodes", "rooms"]) {
+    const page = await harness.openPage(browser, { theme: "light", width: 420, ws: mock.pageScript() });
+    await mock.mount(page, { tag: "timeline-card", ...mock.setup({ scene: "day", config: { view } }), dark: false });
+    const out = await page.locator("timeline-card").evaluate(async (el) => {
+      const parts = [...el.shadowRoot.querySelectorAll("[data-fixed]")];
+      let written = 0;
+      const watch = new MutationObserver((list) => (written += list.length));
+      for (const part of parts) watch.observe(part, { subtree: true, childList: true, attributes: true, characterData: true });
+      const places = new Set();
+      for (const t of el._items.range.times) {
+        el._replayAt = t;
+        el._render();
+        await new Promise(requestAnimationFrame);
+        places.add(el.shadowRoot.querySelector(".cur").getBoundingClientRect().left);
+      }
+      return { written, places: places.size, kept: parts.every((n) => n.isConnected && n.children.length), parts: parts.length };
+    });
+    assert.deepEqual([out.written, out.kept, out.parts], [0, true, 2], view);
+    assert.ok(out.places > 5, `${view}: the cursor moved`);
+    await page.close();
+  }
+});

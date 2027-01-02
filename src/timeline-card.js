@@ -19,6 +19,19 @@ const tlWithoutRoom = (title, room) => {
   return rest ? rest[0].toUpperCase() + rest.slice(1) : title;
 };
 
+// A line holds a few hundred marks at most: of those at the same place (within `gap` %) in the same colour, one is drawn.
+const tlThin = (list, range, gap = 0.4) => {
+  const last = new Map();
+  return [...list]
+    .sort((a, b) => a.from - b.from)
+    .filter((e) => {
+      const at = last.get(e.tone);
+      if (at && tlShare(e.to, range) - at.end < gap) return false;
+      last.set(e.tone, { end: tlShare(e.to, range) });
+      return true;
+    });
+};
+
 // Intl's formatters are slow to make: one of each kind per language.
 const tlFormats = new Map();
 const tlFormat = (Kind, lang, options) => {
@@ -72,18 +85,22 @@ const tlPlacePill = (head, row, ground) => {
 };
 
 // On each line, the items that would touch one of those kept (the last in the line first, they matter most) are hidden, and
-// the labels stay inside the line. Every item is measured before any is changed: one layout for all of them.
-const tlKeepApart = (lines) => {
-  const all = [...lines].map((line) => ({ line, marks: line.classList.contains("pts"), items: [...line.children].reverse() }));
+// the labels stay inside the line. Every item is measured before any is changed: one layout for all of them. A line
+// already done at this width is left alone (`rcFit`, gone with its items when it is written again).
+const tlKeepApart = (lines, width) => {
+  const todo = [...lines].filter((line) => line.rcFit !== width || !line.children[0]?.rcSeen);
+  const all = todo.map((line) => ({ line, marks: line.classList.contains("pts"), items: [...line.children].reverse() }));
   for (const { items } of all)
     for (const n of items) {
+      n.rcSeen = true;
       if (n.style.visibility) n.style.visibility = "";
       if (n.style.marginLeft) n.style.marginLeft = "";
     }
   const read = all.map(({ line, items }) => [line.getBoundingClientRect(), items.map((n) => n.getBoundingClientRect())]);
-  for (const [l, { marks, items }] of all.entries()) {
+  for (const [l, { line, marks, items }] of all.entries()) {
     const [frame, boxes] = read[l];
     if (!frame.width) continue;
+    line.rcFit = width;
     const gap = marks ? -4 : 5;
     const kept = [];
     for (const [i, n] of items.entries()) {
@@ -386,7 +403,7 @@ class TimelineCard extends RcCard {
     if (card?.style) {
       this._held ||= this._fitHeight || 0;
       card.style.minHeight = `${this._held}px`;
-      // One more episode, only where there is room for it.
+      // One more episode, or what was still on, only where there is room for it.
       const spare = card.querySelector(".spare");
       if (spare && card.offsetHeight > this._held) spare.style.display = "none";
       this._held = Math.max(this._held, card.offsetHeight);
@@ -406,7 +423,7 @@ class TimelineCard extends RcCard {
       tlPlacePill(banner || row.closest(".head"), row, banner?.querySelector(".ground"));
     }
     fitScene(this.shadowRoot, ".head :is(.title, .subt, .bpill, .evt)", 0.55);
-    tlKeepApart(this.shadowRoot?.querySelectorAll?.(".names, .pts, .hours") || []);
+    tlKeepApart(this.shadowRoot?.querySelectorAll?.(".names, .pts, .hours") || [], this.offsetWidth);
   }
 
   // The filter pills: every category with entries, after "All"; a lone category needs no filter.
@@ -531,10 +548,9 @@ class TimelineCard extends RcCard {
   // line for a pointer (on iOS a range input only follows a finger put on its thumb).
   _cursor(m, at) {
     const live = at == null;
-    const x = tlShare(live ? m.range.max : at, m.range);
     const text = live ? this._t("replay_live") : this._time(at);
     const input = this._config.show_replay === false ? "" : `<input class="rslider" data-k="replay-slider" type="range" min="${m.range.min}" max="${m.range.max}" step="60000" value="${live ? m.range.max : at}" aria-label="${rcEsc(this._t("replay_label"))}" aria-valuetext="${rcEsc(text)}"><div class="scrub" data-key="scrub"></div>`;
-    return `<i class="cur" style="left:${x}%"></i><span class="bub" style="--x:${x}%">${rcEsc(text)}</span>${input}`;
+    return `<i class="cur"></i><span class="bub">${rcEsc(text)}</span>${input}`;
   }
 
   // A mouse moves the cursor at once; a finger taps the line, or drags it sideways.
@@ -582,38 +598,47 @@ class TimelineCard extends RcCard {
     this._render();
   }
 
-  // The day on one line, its episodes on it.
+  // The day on one line, its episodes on it. Only the cursor moves in replay: the rest is a fixed part (_fixed).
   _track(m, { at, all }) {
-    const line = [...all].sort((a, b) => a.from - b.from);
-    const now = at ?? m.now;
-    return `<div class="track">
-      <div class="bar"><i class="done" style="width:${tlShare(now, m.range)}%"></i>${line.map((e) => `<i class="seg t-${e.tone}${e.from > now ? " fut" : ""}" style="${tlPlace(e.from, e.mark, m.range, 7)}"></i>`).join("")}</div>
-      ${this._cursor(m, at)}
-      <div class="names">${line.map((e) => `<span style="left:${(tlShare(e.from, m.range) + tlShare(e.mark, m.range)) / 2}%">${rcEsc(this._epName(e).short)}</span>`).join("")}</div>
-    </div>`;
+    const [marks, names] = rcMemo(this._memo, "track", [all, m.range.min, this._lang()], () => {
+      const line = tlThin(all.map((e) => ({ ...e, to: e.mark })), m.range);
+      const middle = (e) => (tlShare(e.from, m.range) + tlShare(e.mark, m.range)) / 2;
+      return [
+        line.map((e) => `<i class="seg t-${e.tone}" style="${tlPlace(e.from, e.mark, m.range, 7)}"></i>`).join(""),
+        line.map((e) => `<span style="left:${middle(e)}%">${rcEsc(this._epName(e).short)}</span>`).join(""),
+      ];
+    });
+    const x = tlShare(at ?? m.now, m.range);
+    return `<div class="track" style="--x:${x}%;--n:${at == null ? 2 : x / 100}"><div class="bar"><i class="done"></i></div>${this._fixed("line", `<div class="in">${marks}</div>`)}${this._cursor(m, at)}${this._fixed("names", names)}</div>`;
   }
 
   // One line per room and per person, the episodes in bands behind them.
   _rooms(m, { at, all, seen }) {
     const now = at ?? m.now;
-    const lanes = tlLanes(m.items, this._t("replay_other"));
     const px = (t) => tlShare(t, m.range);
+    const [lanes, rows, hours] = rcMemo(this._memo, "rooms", [all, m.range.min, this._lang()], () => {
+      const list = tlLanes(m.items, this._t("replay_other"));
+      const bands = tlThin(all.map((e) => ({ ...e, to: e.mark })), m.range).map((e) => `<i class="band t-${e.tone}" style="${tlPlace(e.from, e.mark, m.range, 14)}"></i>`);
+      const drawn = list.map((l) => {
+        // Of the entries at the same place on the line, the latest.
+        const marks = [];
+        for (const i of l.items) if ((i.tone !== "idle" || l.person) && !(marks[0] && px(marks[0].t) - px(i.t) < 1)) marks.unshift(i);
+        const spans = tlThin(tlSpans(l.items, m.now), m.range).map((s) => `<i class="seg t-${s.tone}" style="${tlPlace(s.from, s.to, m.range, 7)}"></i>`);
+        return `<div class="row"><i class="rail"></i>${spans.join("")}<div class="pts">${marks.map((i) => `<span class="pt2 t-${i.tone}" style="left:${px(i.t)}%"><ha-icon icon="${rcEsc(i.icon)}"></ha-icon></span>`).join("")}</div></div>`;
+      });
+      return [list, bands.join("") + drawn.join(""), this._hours(m.range)];
+    });
     const labels = lanes.map((l) => {
       // The latest state of each entity by then, one that is on or open first.
-      const seenIds = new Set();
-      const latest = l.items.filter((i) => i.t <= now && !seenIds.has(i.id) && seenIds.add(i.id));
+      const known = new Set();
+      const latest = l.items.filter((i) => i.t <= now && !known.has(i.id) && known.add(i.id));
       const main = latest.find(epActive) || latest[0];
       const line = main ? (l.person ? main.line : `${tlWithoutRoom(main.title, l.name)} · ${main.line}`) : "";
       return `<button class="lane t-${main?.tone ?? "idle"}" data-key="${rcEsc(`lane-${l.key}`)}" data-e="${rcEsc((main || l.items[0]).id)}" title="${rcEsc(line)}"><span class="en">${rcEsc(l.name)}</span><span class="es">${rcEsc(line)}</span></button>`;
     });
-    const rows = lanes.map((l) => {
-      // Of the entries at the same place on the line, the latest.
-      const marks = [];
-      for (const i of l.items) if ((i.tone !== "idle" || l.person) && !(marks[0] && px(marks[0].t) - px(i.t) < 1)) marks.unshift(i);
-      return `<div class="row" data-key="${rcEsc(`row-${l.key}`)}"><i class="rail"></i>${tlSpans(l.items, m.now).map((s) => `<i class="seg t-${s.tone}${s.from > now ? " fut" : ""}" style="${tlPlace(s.from, s.to, m.range, 7)}"></i>`).join("")}<div class="pts">${marks.map((i) => `<span class="pt2 t-${i.tone}${i.t > now ? " fut" : ""}" style="left:${px(i.t)}%"><ha-icon icon="${rcEsc(i.icon)}"></ha-icon></span>`).join("")}</div></div>`;
-    });
-    const bands = all.map((e) => `<i class="band t-${e.tone}${e.from === seen[0]?.from ? " on" : ""}" style="${tlPlace(e.from, e.mark, m.range, 14)}"></i>`);
-    return `<div class="rooms"><div class="lanes">${labels.join("")}</div><div class="plot">${bands.join("")}${rows.join("")}${this._cursor(m, at)}<div class="hours">${this._hours(m.range)}</div></div></div>`;
+    const e = seen[0];
+    const on = e ? `<i class="band on t-${e.tone}" style="${tlPlace(e.from, e.mark, m.range, 14)}"></i>` : "";
+    return `<div class="rooms"><div class="lanes">${labels.join("")}</div><div class="plot" style="--x:${px(now)}%;--n:${at == null ? 2 : px(now) / 100}">${on}${this._cursor(m, at)}${this._fixed("rows", `<div class="in">${rows}</div>`)}${this._fixed("hours", hours)}</div></div>`;
   }
 
   // The hours under the lines, five or six at most (the days over several days).
@@ -634,7 +659,7 @@ class TimelineCard extends RcCard {
   _still(m, at) {
     const on = tlReplay(m.items, at ?? m.now).filter((i) => epActive(i) && i.cat !== "people" && i.tone !== "alert").slice(0, 3);
     if (!on.length) return "";
-    return `<div class="still"><span class="lab">${rcEsc(this._t("ongoing"))}</span>${on.map((i) => `<button class="ch t-${i.tone}" data-id="${rcEsc(i.id)}"><ha-icon icon="${rcEsc(i.icon)}"></ha-icon><span>${rcEsc(`${i.title} · ${this._span((at ?? m.now) - i.t)}`)}</span></button>`).join("")}</div>`;
+    return `<div class="still${at == null ? "" : " spare"}"><span class="lab">${rcEsc(this._t("ongoing"))}</span>${on.map((i) => `<button class="ch t-${i.tone}" data-id="${rcEsc(i.id)}"><ha-icon icon="${rcEsc(i.icon)}"></ha-icon><span>${rcEsc(`${i.title} · ${this._span((at ?? m.now) - i.t)}`)}</span></button>`).join("")}</div>`;
   }
 
   // The state of the house at the moment looked at: the last nine entities to have changed by then.
@@ -814,10 +839,14 @@ class TimelineCard extends RcCard {
     .track { height: 56px; margin-top: 12px; }
     .bar { position: absolute; left: 0; right: 0; top: 27px; height: 10px; border-radius: 5px; overflow: hidden; background: var(--rail); }
     ha-card { --rail: color-mix(in srgb, var(--primary-text-color, #212121) 10%, transparent); }
-    .done { position: absolute; left: 0; top: 0; bottom: 0; background: var(--rail); }
+    .done { position: absolute; left: 0; width: var(--x); top: 0; bottom: 0; background: var(--rail); }
+    .line { position: absolute; left: -12px; right: -12px; top: 27px; height: 10px; }
+    .line > .in { position: absolute; inset: 0 12px; overflow: hidden; border-radius: 5px; }
     .seg { position: absolute; top: 0; bottom: 0; min-width: 7px; border-radius: 4px; background: var(--t); }
-    .fut { opacity: .35; }
-    .cur { position: absolute; top: 18px; width: 2px; height: 26px; margin-left: -1px; background: var(--k); }
+    /* What comes after the cursor is faded by a mask, which moves with it: nothing to write again. 12 px more on each side,
+       for the marks at both ends. */
+    .line, .rows { --m: linear-gradient(90deg, #000 calc(12px + (100% - 24px) * var(--n, 1)), rgba(0,0,0,.35) 0); -webkit-mask-image: var(--m); mask-image: var(--m); }
+    .cur { position: absolute; left: var(--x); top: 18px; width: 2px; height: 26px; margin-left: -1px; background: var(--k); }
     .track > .cur::after { content: ""; position: absolute; left: -6px; top: 7px; width: 14px; height: 14px; box-sizing: border-box; border-radius: 50%; background: var(--k); border: 3px solid var(--ha-card-background, var(--card-background-color, #fff)); box-shadow: 0 0 0 1.5px var(--k); }
     .bub { position: absolute; top: 0; left: clamp(32px, var(--x), calc(100% - 32px)); transform: translateX(-50%); padding: 0 8px; border-radius: 10px; font-size: 11.5px; font-weight: 600;
            line-height: 20px; white-space: nowrap; color: #fff; background: var(--k); font-variant-numeric: tabular-nums; }
@@ -834,6 +863,7 @@ class TimelineCard extends RcCard {
     .lane .en { font-size: 13px; }
     .lane .es { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .plot { padding: 28px 0 18px; }
+    .rows { position: relative; z-index: 1; margin: 0 -12px; padding: 0 12px; }
     .plot > .cur { height: auto; bottom: 18px; }
     .row { position: relative; height: 42px; }
     .rail { position: absolute; left: 0; right: 0; top: 18px; height: 7px; border-radius: 4px; background: var(--rail); }
@@ -842,9 +872,10 @@ class TimelineCard extends RcCard {
     .pt2 { position: absolute; top: 21px; width: 19px; height: 19px; transform: translate(-50%, -50%); border-radius: 50%; display: grid; place-items: center; color: #fff;
            background: var(--t); box-shadow: 0 0 0 2px var(--ha-card-background, var(--card-background-color, #fff)); }
     .pt2 ha-icon { --mdc-icon-size: 13px; }
-    .pt2.fut { opacity: 1; color: var(--t); background: color-mix(in srgb, var(--t) 30%, var(--ha-card-background, var(--card-background-color, #fff))); }
     .band { position: absolute; top: 24px; bottom: 18px; min-width: 14px; border-radius: 7px; background: color-mix(in srgb, var(--t) 10%, transparent); }
-    .band.on { background: color-mix(in srgb, var(--t) 22%, transparent); }
+    .rows > .in { position: relative; }
+    .rows .band { top: -4px; bottom: 0; }
+    .band.on { background: color-mix(in srgb, var(--t) 14%, transparent); }
     /* The episodes. */
     .eps { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
     .ep { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 10px;

@@ -138,11 +138,32 @@ export class RcCard extends HTMLElement {
     const card = this.shadowRoot.querySelector("ha-card");
     if (!card) {
       this.shadowRoot.innerHTML = `<style>${RC_BASE_STYLES}${this.constructor.styles}</style><ha-card class="${className}">${html}</ha-card>`;
+      this._fillFixed();
       return true;
     }
     card.className = className;
     rcMorph(card, html);
+    this._fillFixed();
     return true;
+  }
+
+  // A part of the card that stays the same from one draw to the next while the rest moves: an empty element in the
+  // markup, filled once and left alone until `html` changes.
+  _fixed(name, html) {
+    const parts = (this._parts ||= new Map());
+    const had = parts.get(name);
+    if (had?.html !== html) parts.set(name, { html, key: `${name}-${(this._partCount = (this._partCount || 0) + 1)}` });
+    return `<div class="${name}" data-fixed="${parts.get(name).key}"></div>`;
+  }
+
+  _fillFixed() {
+    for (const el of this.shadowRoot.querySelectorAll("[data-fixed]")) {
+      const { fixed } = el.dataset;
+      if (el.rcFixed === fixed) continue;
+      const part = [...this._parts.values()].find((x) => x.key === fixed);
+      if (part) el.innerHTML = part.html;
+      el.rcFixed = fixed;
+    }
   }
 
   _paint(level, head, tiles, extraClass = "") {
