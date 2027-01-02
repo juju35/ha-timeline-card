@@ -147,7 +147,8 @@ class TimelineCard extends RcCard {
     const c = this._config;
     const now = Date.now();
     const start = this._start(now);
-    const key = JSON.stringify([c.entities || [], c.hours_to_show || 0, start]);
+    // The last hours start a little later at every draw: only midnight's start belongs in the key, else it never matches.
+    const key = JSON.stringify([c.entities || [], c.hours_to_show || 0, Number(c.hours_to_show) > 0 ? 0 : start]);
     const log = this._log;
     const stale = !log || log.key !== key || now - log.at >= TL_REFRESH;
     if (this._visible() && stale && (h.callWS || h.callApi)) this._fetch(key, start);

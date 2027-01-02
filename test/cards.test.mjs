@@ -195,6 +195,22 @@ test("the REST API when there is no WebSocket; loading, error and nothing yet", 
   assert.match(quiet.shadowRoot.innerHTML, /Loading…/);
 });
 
+test("hours_to_show on a running clock: the logbook read is shown, not loading forever", async () => {
+  const live = load();
+  const hass = makeHass();
+  const card = new live.cards["timeline-card"]();
+  card.attachShadow();
+  card.shadowRoot.querySelector = (s) => (s === "ha-card" ? null : fakeNode());
+  card.setConfig({ type: "custom:timeline-card", hours_to_show: 24 });
+  card.hass = hass;
+  await settle();
+  await new Promise((r) => setTimeout(r, 5));
+  card.hass = hass;
+  await settle();
+  assert.notEqual(card._items.state, "loading");
+  assert.equal(hass.calls.length, 1);
+});
+
 test("the logbook is read again after a minute, not on every update", async () => {
   const hass = makeHass();
   const card = await make("timeline-card", {}, hass);

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.1 - 2027-01-02
+
+### Fixes
+- With `hours_to_show`, the card no longer stays on "Loading…" while asking Home Assistant for the logbook without a pause: the logbook it reads is shown, and read again every minute.
+
 ## 1.4.0 - 2027-01-01
 
 ### Features
