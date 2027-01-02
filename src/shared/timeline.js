@@ -38,9 +38,9 @@ const TL_CLASS_ICONS = {
   tamper: ["mdi:shield-check", "mdi:shield-alert"],
 };
 
-const tlDomain = (id) => String(id || "").split(".")[0];
-const tlClass = (stateObj) => stateObj?.attributes?.device_class;
-const tlOn = (state) => ["on", "open", "opening", "unlocked", "unlocking", "triggered", "detected"].includes(state);
+export const tlDomain = (id) => String(id || "").split(".")[0];
+export const tlClass = (stateObj) => stateObj?.attributes?.device_class;
+export const tlOn = (state) => ["on", "open", "opening", "unlocked", "unlocking", "triggered", "detected"].includes(state);
 
 // The category of an entity: a person, an opening (door, window, lock, cover), an alert (smoke, leak, alarm), else a device.
 export const tlCategory = (id, stateObj) => {
@@ -108,29 +108,16 @@ export const tlFold = (items) => {
   return out;
 };
 
-// Reconstructs the latest recorded state of each entity at or before `atMs`, grouped by Home Assistant area.
-export const tlReplay = (items, atMs, hass, otherRoom = "Other") => {
+// The area of an entity: its own, else its device's.
+export const tlArea = (hass, id) => {
+  const ent = hass?.entities?.[id];
+  const areaId = ent?.area_id || (ent?.device_id && hass?.devices?.[ent.device_id]?.area_id);
+  return areaId ? hass?.areas?.[areaId] : undefined;
+};
+
+// The latest recorded state of each entity at or before `at` (ms), the last one to change first.
+export const tlReplay = (items, at) => {
   const latest = new Map();
-  for (const it of items) {
-    if (!it.id || !it.rawState || it.t > atMs) continue;
-    const prev = latest.get(it.id);
-    if (!prev || it.t > prev.t) latest.set(it.id, it);
-  }
-  const byRoom = new Map();
-  for (const it of latest.values()) {
-    const ent = hass?.entities?.[it.id];
-    const dev = ent?.device_id ? hass?.devices?.[ent.device_id] : null;
-    const areaId = ent?.area_id || dev?.area_id || "";
-    const room = (areaId && hass?.areas?.[areaId]?.name) || otherRoom;
-    let list = byRoom.get(room);
-    if (!list) {
-      list = [];
-      byRoom.set(room, list);
-    }
-    list.push(it);
-  }
-  const groups = [...byRoom.entries()]
-    .sort(([a], [b]) => (a === otherRoom ? 1 : b === otherRoom ? -1 : a.localeCompare(b)))
-    .map(([room, list]) => ({ room, items: list.sort((a, b) => a.title.localeCompare(b.title)) }));
-  return { groups, count: latest.size };
+  for (const it of items) if (it.id && it.rawState && it.t <= at && !(latest.get(it.id)?.t >= it.t)) latest.set(it.id, it);
+  return [...latest.values()].sort((a, b) => b.t - a.t);
 };

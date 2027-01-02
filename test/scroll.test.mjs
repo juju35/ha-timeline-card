@@ -35,6 +35,8 @@ test("a redraw keeps the scroll position", { skip: !browser && "no Chromium or n
         el.setConfig({ type: `custom:${tag}`, ...config });
         const update = () => {
           el._sig = null;
+          // Written again even though it shows the same.
+          el._content = null;
           el.hass = { ...hass, themes: { darkMode: false }, callService: async () => {}, callWS: window.__ws };
         };
         update();
@@ -55,6 +57,51 @@ test("a redraw keeps the scroll position", { skip: !browser && "no Chromium or n
     );
     assert.ok(out.redrawn && out.before[0] > 0, `${tag}: drawn again, on a scrolled page`);
     assert.deepEqual(out.after, out.before, tag);
+  }
+  await page.close();
+});
+
+test("going back in time, the page scrolled to its end and the buttons stay where they are", { skip: !browser && "no Chromium or no build" }, async () => {
+  const page = await harness.openServedPage(browser, { theme: "light", width: 460, script: mock.pageScript() });
+  await page.setViewportSize({ width: 500, height: 400 });
+  for (const view of ["episodes", "rooms"]) {
+    const { hass, config } = mock.setup({ scene: "day", config: { view } });
+    const out = await page.evaluate(
+      async ({ hass, config }) => {
+        const frames = async (n) => {
+          while (n--) await new Promise(requestAnimationFrame);
+        };
+        document.scrollingElement.style.overflowAnchor = "none";
+        const root = document.getElementById("root");
+        root.innerHTML = '<div style="height: 900px"></div>';
+        const el = document.createElement("timeline-card");
+        el.setConfig({ type: "custom:timeline-card", ...config });
+        el.hass = { ...hass, themes: { darkMode: false }, callService: async () => {}, callWS: window.__ws };
+        root.appendChild(el);
+        window.scrollTo(0, 900);
+        await new Promise((r) => setTimeout(r, 300));
+        window.scrollTo(0, 1e6);
+        await frames(2);
+        const place = () => [window.scrollY, el.offsetHeight, el.shadowRoot.querySelector('[data-k="replay-live"]')?.getBoundingClientRect().top];
+        const live = place();
+        const seen = [];
+        for (const t of el._items.range.times) {
+          el._replayAt = t;
+          el._render();
+          await frames(1);
+          seen.push(place());
+        }
+        el._replayAt = null;
+        el._render();
+        await frames(2);
+        return { live, seen, back: place() };
+      },
+      { hass, config },
+    );
+    assert.ok(out.live[0] > 0, "a scrolled page");
+    for (const at of out.seen) assert.deepEqual(at, out.seen[0], view);
+    assert.equal(out.seen[0][0], out.live[0], view);
+    assert.deepEqual(out.back.slice(0, 2), out.live.slice(0, 2), view);
   }
   await page.close();
 });

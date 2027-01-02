@@ -46,6 +46,8 @@ const rcPatchNode = (a, b) => {
   rcUnbind(a);
   for (const { name, value } of b.attributes) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
   for (const { name } of [...a.attributes]) if (!b.hasAttribute(name)) a.removeAttribute(name);
+  // A fixed part holds what the card put there (_fillFixed).
+  if (b.hasAttribute("data-fixed")) return;
   // A custom element drawn empty fills itself: what it holds is its own.
   if (b.childNodes.length || !a.localName.includes("-")) rcMorphChildren(a, b);
   rcSyncControl(a, b);

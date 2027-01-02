@@ -1,13 +1,13 @@
 // ---------------------------------------------------------------------------
 // The picture of the header: its wall, its floor and its scene
 // ---------------------------------------------------------------------------
-import { WALLS, countIds, floorSvg, scenePalette, wallSvg } from "./scene-kit.js";
+import { countIds, floorSvg, scenePalette, wallFace } from "./scene-kit.js";
 
 // A picture is drawn once for each state it is shown in: the cards are redrawn at every state change of the house.
 const drawn = new Map();
-const once = (layer, key, draw) => {
+export const once = (layer, key, draw) => {
   if (!drawn.has(key)) {
-    if (drawn.size > 60) drawn.clear();
+    if (drawn.size > 120) drawn.clear();
     countIds(layer);
     // Half a hundredth of a pixel is enough.
     drawn.set(key, draw().replace(/-?\d*\.\d{3,}/g, (v) => String(Number(Number(v).toFixed(2)))));
@@ -15,11 +15,12 @@ const once = (layer, key, draw) => {
   return drawn.get(key);
 };
 
-// The wall and the floor over the banner's width, then the picture at its right edge. `state`: all that the picture
-// depends on, `draw(k)` draws it; `marks`: HTML laid over it, placed with markAt().
-export const bannerScene = ({ wall = "main", night, state, draw, marks = "" }) => {
-  const k = scenePalette(WALLS[wall], night);
-  const walls = once("w", `${wall} ${night}`, () => wallSvg(k) + floorSvg(k));
+// The wall ([day, night, cover]) and the floor over the banner's width, then the picture at its right edge. `state`: all
+// that the picture depends on, `draw(k)` draws it; `marks`: HTML laid over it, placed with markAt().
+export const bannerScene = ({ wall, night, state, draw, marks = "" }) => {
+  const [day, dark, cover] = wall;
+  const k = scenePalette([day, dark, "#c08a5b", "#59402c"], night);
+  const walls = once("w", `${wall} ${night}`, () => wallFace(k, cover, -1200, 0, 1656, 80) + floorSvg(k));
   const art = once("s", JSON.stringify([wall, night, state]), () => draw(k));
   return `<svg class="walls" width="100%" height="90" aria-hidden="true" focusable="false"><svg x="100%" overflow="visible"><g transform="translate(-456 0)">${walls}</g></svg></svg>
     <div class="scene" aria-hidden="true"><svg viewBox="200 -30 256 120" focusable="false">${art}</svg>${marks ? `<div class="marks">${marks}</div>` : ""}</div>`;
@@ -50,15 +51,6 @@ export const fitScene = (root, text, limit) => {
   const to = Math.round(Math.min(Math.max(textEnd(banner, text) - box.left + 14, 34), box.width * limit));
   banner.style.setProperty("--sf0", `${Math.max(0, to - 34)}px`);
   banner.style.setProperty("--sf1", `${to}px`);
-};
-
-// Leaves out the items of the picture (data-from: the x where each starts) that the header's text would run into.
-export const clearText = (root, text) => {
-  const banner = root?.querySelector?.(".banner");
-  const box = banner?.querySelector?.(".scene")?.getBoundingClientRect?.();
-  if (!box?.width) return;
-  const end = 200 + ((textEnd(banner, text) - box.left) * 256) / box.width;
-  for (const n of banner.querySelectorAll(".scene [data-from]")) n.style.visibility = Number(n.dataset.from) < end + 2 ? "hidden" : "";
 };
 
 export const SCENE_STYLES = `

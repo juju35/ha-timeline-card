@@ -25,6 +25,7 @@ export class RcCard extends HTMLElement {
     this.toggleAttribute?.("hide-title", config.show_title === false);
     if (!this.shadowRoot) this._attach();
     this._sig = null;
+    this._content = null;
     this._render();
   }
 
@@ -129,15 +130,40 @@ export class RcCard extends HTMLElement {
 
   // Writes the card, the same <ha-card> from one draw to the next: a new one stays empty until its own first render, a
   // moment later, and _fitPill's measures in between would lay the page out without the card, which moves its scroll
-  // position.
+  // position. False when the card already shows just that: nothing is written, and the listeners are still there.
   _fill(className, html) {
+    const content = `${className}\n${html}`;
+    if (content === this._content) return false;
+    this._content = content;
     const card = this.shadowRoot.querySelector("ha-card");
     if (!card) {
       this.shadowRoot.innerHTML = `<style>${RC_BASE_STYLES}${this.constructor.styles}</style><ha-card class="${className}">${html}</ha-card>`;
-      return;
+      this._fillFixed();
+      return true;
     }
     card.className = className;
     rcMorph(card, html);
+    this._fillFixed();
+    return true;
+  }
+
+  // A part of the card that stays the same from one draw to the next while the rest moves: an empty element in the
+  // markup, filled once and left alone until `html` changes.
+  _fixed(name, html) {
+    const parts = (this._parts ||= new Map());
+    const had = parts.get(name);
+    if (had?.html !== html) parts.set(name, { html, key: `${name}-${(this._partCount = (this._partCount || 0) + 1)}` });
+    return `<div class="${name}" data-fixed="${parts.get(name).key}"></div>`;
+  }
+
+  _fillFixed() {
+    for (const el of this.shadowRoot.querySelectorAll("[data-fixed]")) {
+      const { fixed } = el.dataset;
+      if (el.rcFixed === fixed) continue;
+      const part = [...this._parts.values()].find((x) => x.key === fixed);
+      if (part) el.innerHTML = part.html;
+      el.rcFixed = fixed;
+    }
   }
 
   _paint(level, head, tiles, extraClass = "") {
@@ -146,12 +172,13 @@ export class RcCard extends HTMLElement {
     const active = this._byPointer ? null : this.shadowRoot.activeElement;
     const focused = active?.dataset?.id;
     const focusKey = active?.dataset?.k;
-    this._fill(
+    const written = this._fill(
       `lvl-${level}${extraClass}${this._tiles() ? " layout-tiles" : ""}`,
       `${head}
         ${tiles ? `<div class="grid" style="--cols:${this._cols()}">${tiles}</div>` : ""}
         ${this._afterGrid()}`,
     );
+    if (!written) return false;
     const root = this.shadowRoot;
     rcOn(root.querySelector(".pill.action"), "click", (ev) => this._allOff(ev));
     if (this._config.navigation_path) rcBindNav(root.querySelector(".head"), this._config.navigation_path);
@@ -161,6 +188,7 @@ export class RcCard extends HTMLElement {
     }
     this._bindAfter(root);
     if (focusKey) root.querySelector(`[data-k="${focusKey}"]`)?.focus({ preventScroll: true });
+    return true;
   }
 
   // What a card adds under its tiles (the Lights card's scenes), and its event wiring.

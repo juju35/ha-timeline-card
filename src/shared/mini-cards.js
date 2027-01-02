@@ -73,7 +73,7 @@ export const rcMini = (Base, tag, styles, { alertsOnly = false } = {}) =>
       const st = allOff
         ? `<button class="st action" title="${rcEsc(this._t("turn_all_off"))}"><ha-icon icon="mdi:power"></ha-icon><span class="pt">${rcEsc(status)}</span></button>`
         : `<span class="st" title="${rcEsc(status)}"><span class="pt">${rcEsc(status)}</span></span>`;
-      this._fill(
+      const written = this._fill(
         `lvl-${level}${cls}`,
         `<div class="mini">
             <div class="badge" title="${rcEsc(status)}"><ha-icon icon="${rcEsc(icon)}"></ha-icon></div>
@@ -86,11 +86,13 @@ export const rcMini = (Base, tag, styles, { alertsOnly = false } = {}) =>
             </div>
           </div>`,
       );
+      if (!written) return false;
       const root = this.shadowRoot;
       if (nav) rcBindNav(root.querySelector(".head"), nav);
       rcOn(root.querySelector(".st.action"), "click", (ev) => this._allOff(ev));
       // A chip with no entity to open is plain text; `bindChips: false` leaves the chips to the subclass.
       if (bindChips) for (const el of root.querySelectorAll(".r[data-id]")) rcOn(el, "click", () => rcMoreInfo(this, el.dataset.id));
+      return true;
     }
 
     // Zoom button at the end of the header, top right in both views, added once per render.

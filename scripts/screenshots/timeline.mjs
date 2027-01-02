@@ -4,15 +4,21 @@
 import { pair, shoot } from "./harness.mjs";
 import { mount, pageScript, setup } from "./mock.mjs";
 
+const REPLAY = new Date(2026, 10, 27, 13, 22).getTime();
+const LIST = '[data-k="events"]';
 const run = (prefix, tag, shots) => shoot({ prefix, tag, shots, setup, mount, ws: pageScript() });
 
 await run("tl", "timeline-card", [
   ...pair("day", { scene: "day" }),
-  ...pair("filter", { scene: "day", open: '.fp[data-f="openings"]' }),
-  // Home Replay (tl-replay / tl-replay-dark)
-  ...pair("replay", { scene: "day", replayAt: new Date(2026, 10, 27, 13, 22).getTime() }),
-  ...pair("more", { scene: "day", config: { max_events: 5 } }),
+  // By room (tl-rooms / tl-rooms-dark)
+  ...pair("rooms", { scene: "day", config: { view: "rooms" } }),
+  // Home Replay, in both views (tl-replay, tl-rooms-replay and their -dark twins)
+  ...pair("replay", { scene: "day", replayAt: REPLAY }),
+  ...pair("rooms-replay", { scene: "day", replayAt: REPLAY, config: { view: "rooms" } }),
+  // The whole list, behind its button (tl-events, tl-filter and their -dark twins)
+  ...pair("events", { scene: "day", open: LIST }),
+  ...pair("filter", { scene: "day", open: [LIST, '.fp[data-f="openings"]'] }),
   ...pair("empty", { scene: "empty" }),
-  ...pair("narrow", { scene: "day", width: 300, config: { max_events: 5 } }),
+  ...pair("narrow", { scene: "day", width: 300 }),
 ]);
-await run("tl-mini", "timeline-mini-card", [...pair("day", { scene: "day" }), ...pair("zoom", { scene: "day", zoom: true, open: ".zoom", config: { max_events: 5 } })]);
+await run("tl-mini", "timeline-mini-card", [...pair("day", { scene: "day" }), ...pair("zoom", { scene: "day", zoom: true, open: ".zoom" })]);
